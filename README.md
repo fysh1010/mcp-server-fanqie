@@ -3,15 +3,15 @@
 [![License](https://img.shields.io/github/license/fysh1010/mcp-server-fanqie)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/fysh1010/mcp-server-fanqie)](https://github.com/fysh1010/mcp-server-fanqie/stargazers)
 
-搜索番茄作品、查看小说目录和网站可见正文、读取书评；本人扫码登录后，还可以读取自己的书架、阅读进度和收藏划线原文。
+搜索番茄作品、查看小说目录和网站可见正文、读取书评；本人扫码登录后，还可以读取自己的书架、阅读进度和收藏划线原文。MCP 与独立 Skill 也支持本地书架、笔记、阅读统计、备份恢复、追更、候选找书和划线导出。
 
 项目提供三种入口：**MCP 服务、独立 Skill、DeepSeek Harness 图形插件**，另有命令行和本地 HTTP API。各入口复用本机数据核心，直接访问番茄官方站点。
 
-**版本说明：**MCP / Skill 历史 Release 为 `0.2.0-dev.6`；DeepSeek Harness 插件为源码中的 `0.4.0`。旧 Release 不含该插件，应从当前仓库获取插件。
+**版本说明：**MCP / Skill 历史 Release 为 `0.2.0-dev.6`；DeepSeek Harness 插件源码版本为 `0.4.1`。旧 Release 不含该插件，应从当前仓库或 DSH 插件目录获取。
 
 [安装与使用](docs/USAGE.md) · [Harness 插件](plugins/deepseek-harness/README.md) · [功能清单](docs/FUNCTIONS.md) · [HTTP API](server/README.md) · [历史 Release](https://github.com/fysh1010/mcp-server-fanqie/releases/tag/v0.2.0-dev.6)
 
-> 当前插件尚未发布到 npm；旧 npm 包 `@fysh925/mcp-server-fanqie` 也不包含此开发预览版。请使用仓库源码或对应的历史 Release，不要使用旧 npm 包判断当前功能。
+> 插件通过 GitHub 仓库及 DSH 社区目录分发；独立 npm 包尚未发布。旧 npm 包 `@fysh925/mcp-server-fanqie` 不包含当前开发版本。
 
 ## 三种使用方式
 
@@ -63,7 +63,8 @@ DeepSeek Harness 插件是独立包 `dsh-fanqie-reader`；它与上文提到的 
 | 本人书架及阅读位置 | 原14个工具未提供 | 新增 | 新增 | 当前书架、云端可用阅读记录及当前章节 |
 | 有收藏的书及数量 | 原14个工具未提供 | 新增 | 新增 | 划线数、书签数、笔记数 |
 | 本人收藏划线原文 | 原14个工具未提供 | 新增 | 新增 | 原文、章节、位置、修改时间与cursor翻页 |
-| 独立撰写的笔记/想法正文 | 原14个工具未提供 | 未实现 | 未实现 | 可读笔记数量，尚不读取笔记正文 |
+| 番茄官方独立笔记/想法正文 | 原14个工具未提供 | 未实现 | 未实现 | 官方接口只返回数量；项目另提供与官方数据隔离的本地笔记 |
+| 本地阅读工作区 | 原14个工具未提供 | 支持 | 支持 | 本地书架与位置、书签/划线/想法、阅读统计、备份恢复、追更和候选找书；与官方账号数据分开 |
 | 本地元数据索引 | 原14个工具未提供 | 无专用工具 | 新增 | 通过CLI/API导入和刷新，小说搜索故障时明确标记降级 |
 
 **结论：本版覆盖了公开搜索、书评、小说网站阅读和个人阅读数据的当前需求，并未完整复刻旧服务的音视频、漫画内容、设备池、iOS或整本下载能力。**
@@ -113,7 +114,7 @@ DeepSeek Harness 插件是独立包 `dsh-fanqie-reader`；它与上文提到的 
 | `register_ios_device` | 无 | 尚未实现，返回501 |
 | `get_manga_progress` | 无 | 尚未实现，返回501 |
 
-MCP共注册22个工具，其中16个公开查询/本人账号工具、2个状态兼容工具、4个未实现工具。Skill/CLI有19个命令，含help和capabilities。Harness 插件另注册7个 `fanqie_*` 对话工具，并提供图形界面；它们与 MCP 的22个工具不是一一对应。参数、HTTP路径及边界见 [完整清单](docs/FUNCTIONS.md)。
+MCP共注册24个工具，其中公开查询、本人账号和本地阅读能力可用；2个设备兼容工具仅报告网页模式，4个历史兼容工具返回501。独立 Skill 提供对应 CLI 命令。Harness 插件另注册9个 `fanqie_*` 对话工具并提供图形界面；这些工具不是 MCP 的逐项映射。参数、HTTP路径及边界见[完整清单](docs/FUNCTIONS.md)。
 
 ## 我们如何实现
 
@@ -181,7 +182,7 @@ flowchart TD
 3. 按需刷新或重启 Harness，打开右侧栏的「+」开始页，选择「番茄阅读」。
 4. 在界面搜索、浏览目录和阅读；查看本人书架与划线时，在「我的」页面按官方提示扫码。
 
-插件还提供7个 `fanqie_*` 对话工具。它与 MCP/Skill 可分别使用，账号凭据默认沿用核心的本机存储方式；具体路径可能因打包环境而不同。安装与卸载详见 [插件文档](plugins/deepseek-harness/README.md)。插件目前未发布到 npm，历史 `0.2.0-dev.6` Release 也不含它。
+插件还提供9个 `fanqie_*` 对话工具。它与 MCP/Skill 可分别使用，账号凭据默认沿用核心的本机存储方式；具体路径可能因打包环境而不同。安装与卸载详见[插件文档](plugins/deepseek-harness/README.md)。插件从 GitHub 源码安装；历史 `0.2.0-dev.6` Release 不含它。
 
 ### 独立Skill：无需npm依赖
 
@@ -295,7 +296,7 @@ npm run build
 npm test
 ```
 
-当前34项离线测试覆盖解析、权限、字体、分页、签名、限流、账号隔离、登录跳转、划线游标、MCP调用与独立Skill安装。`node "server/smoke.mjs"` 额外执行少量公开样本在线验证；个人账号功能另经本人扫码实测，公开测试和仓库示例不包含真实账号凭据或私人划线。
+当前48项离线测试覆盖解析、权限、字体、分页、签名、限流、账号隔离、登录跳转、划线游标、本地笔记与统计、备份恢复、追更、候选找书、MCP调用与独立Skill安装。Harness Host 另有4项测试覆盖工具注册及请求通道。`node "server/smoke.mjs"` 可额外执行少量公开样本在线验证；个人账号功能需本人扫码，公开测试和仓库示例不包含真实账号凭据或私人划线。
 
 历史协议实验单独记录在 [EXPERIMENTS.md](server/EXPERIMENTS.md)，实验成功不代表对应能力已经集成本版。依赖审计与发布验证信息见本版Release说明。
 

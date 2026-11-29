@@ -1,6 +1,6 @@
 # 安装与使用：MCP、独立 Skill 与 DeepSeek Harness 插件
 
-本仓库提供 MCP、独立 Skill、DeepSeek Harness 插件，以及 CLI 和可选 HTTP API。MCP / Skill 的历史 Release 为 [`0.2.0-dev.6`](https://github.com/fysh1010/mcp-server-fanqie/releases/tag/v0.2.0-dev.6)；Harness 插件为当前源码中的 `0.4.0`，不在该历史 Release 中。插件暂未发布 npm；公共 registry 中的旧 MCP 包也不包含此开发预览版。
+本仓库提供 MCP、独立 Skill、DeepSeek Harness 插件，以及 CLI 和可选 HTTP API。MCP / Skill 的历史 Release 为 [`0.2.0-dev.6`](https://github.com/fysh1010/mcp-server-fanqie/releases/tag/v0.2.0-dev.6)；Harness 插件源码版本为 `0.4.1`，不在该历史 Release 中。插件从 GitHub 仓库或 DSH 社区目录获取；独立 npm 包尚未发布。
 
 ## 选择入口
 
@@ -19,9 +19,9 @@
 1. 克隆或下载当前仓库，完整保留 `plugins/deepseek-harness/`，包括 `vendor/` 和 `cordis.patch.yml`。
 2. 在 Harness 插件管理页选择该目录安装；也可在 Harness 会话中让智能体用 `plugin_manager install_bundle` 安装该目录的绝对路径。
 3. 必要时刷新或重启后，展开右侧栏，点击「+」进入开始页，选择「番茄阅读」。
-4. 页面支持搜索、封面、详情、目录、网站可见正文、书评和本人扫码后的书架及收藏划线；7个 `fanqie_*` 工具也可由 Harness 对话调用。
+4. 页面支持搜索、封面、详情、目录、网站可见正文、书评、本人书架及收藏划线，也提供本地书架、笔记、阅读统计、备份恢复、追更和候选找书；9个 `fanqie_*` 工具也可由 Harness 对话调用。
 
-插件文档记录的桌面验证版本为 `0.2.1-rc.5`；其他版本需要自行验证兼容性。`dsh-fanqie-reader` 当前未发布 npm，历史 Release 也不包含插件。更多安装、隐私和卸载说明见 [插件文档](../plugins/deepseek-harness/README.md)。
+插件文档记录的桌面验证版本为 `0.2.1-rc.5`；其他版本需要自行验证兼容性。`dsh-fanqie-reader` 从 GitHub 仓库安装，历史 Release 不包含插件。更多安装、隐私和卸载说明见[插件文档](../plugins/deepseek-harness/README.md)。
 
 ## 从 GitHub 获取
 
@@ -223,7 +223,7 @@ MCP可将上述设备变量放进该服务器配置的 `env` 对象；只填写�
 
 本版实现包括小说、听书、漫画和短剧搜索，书评正文及游标翻页，小说详情、目录、网站可见正文、原始章节数据和最多20章批量读取。搜索失败可降级为本地已收录书籍检索，会明确标记 `source=local_index`。
 
-书评正文与四类搜索已接入 MCP、Skill、HTTP API 和 Harness 插件的对应界面或工具。安卓注册、App正文、音视频播放、iOS、整本下载和漫画任务不在本版提供范围内。各入口不改变这些边界；Harness 的7个工具也不等同于完整 MCP 工具集合。见 [实验记录](../server/EXPERIMENTS.md) 和 [HTTP接口文档](../server/README.md)。
+书评正文与四类搜索已接入 MCP、Skill、HTTP API 和 Harness 插件的对应界面或工具。安卓注册、App正文、音视频播放、iOS、整本下载和漫画任务不在本版提供范围内。各入口不改变这些边界；Harness 的9个工具也不等同于完整 MCP 工具集合。见[实验记录](../server/EXPERIMENTS.md)和[HTTP接口文档](../server/README.md)。
 
 ## 维护与验证
 

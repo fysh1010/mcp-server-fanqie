@@ -23,12 +23,12 @@ export declare class FanQieApi {
      * 获取书籍目录
      * @param bookId 书籍ID
      */
-    getBookDirectory(bookId: string, offset?: number, limit?: number): Promise<any>;
+    getBookDirectory(bookId: string, offset?: number, limit?: number, query?: string, chapter_number?: number): Promise<any>;
     /**
      * 获取简化目录
      * @param bookId 书籍ID
      */
-    getSimpleDirectory(bookId: string, offset?: number, limit?: number): Promise<any>;
+    getSimpleDirectory(bookId: string, offset?: number, limit?: number, query?: string, chapter_number?: number): Promise<any>;
     /**
      * 获取章节内容（统一接口）
      * @param tab 内容类型：小说、听书、短剧、漫画、批量、下载
@@ -91,6 +91,7 @@ export declare class FanQieApi {
      * 处理API响应
      */
     account(action: string, params?: Record<string, unknown>): Promise<any>;
+    reading(action: string, params: Record<string, unknown>): Promise<any>;
     private handleResponse;
 }
 //# sourceMappingURL=FanQieApi.d.ts.map

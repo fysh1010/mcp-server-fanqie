@@ -10,6 +10,7 @@
  * 页面侧用文档相对地址 `api/fanqie/*` 访问。它随插件生命周期注册与释放，
  * 不新增监听端口、不放宽项目原有 server/http.mjs 的 Origin/Host 保护。
  */
+import { readingAction } from './vendor/server/reading.mjs';
 import { createLocalClient } from './vendor/server/client.mjs';
 import { dispatch, ApiError, endpointCapabilities } from './vendor/server/core.mjs';
 import { dispatchAccount } from './vendor/server/accounts.mjs';
@@ -17,7 +18,7 @@ import { dispatchAccount } from './vendor/server/accounts.mjs';
 /** 连接服务与工具注册表是硬依赖：没有它们插件保持未激活，而不是启动后报错。 */
 export const inject = ['connection', 'tools'];
 
-const PLUGIN_VERSION = '0.4.0';
+const PLUGIN_VERSION = '0.4.1';
 
 /** 参数名白名单之外的键一律忽略；值只接受标量并统一转成字符串。 */
 const MAX_PARAMS = 32;
@@ -65,7 +66,7 @@ async function readJsonBody(request) {
   } catch {
     throw new ApiError(400, '请求体读取失败', 'INVALID_ARGUMENT');
   }
-  if (raw.length > 262_144) throw new ApiError(413, '请求体过大', 'INVALID_ARGUMENT');
+  if (raw.length > 6 * 1024 * 1024) throw new ApiError(413, '请求体过大', 'INVALID_ARGUMENT');
   if (raw === '') return {};
   let parsed;
   try {
@@ -177,6 +178,8 @@ function toolDirectory() {
       book_id: { type: 'string', required: true, description: '书籍 ID，数字字符串。' },
       offset: { type: 'integer', description: '章节偏移，默认 0。' },
       limit: { type: 'integer', description: '每页章数，默认 30，最大 100。' },
+      query: { type: 'string', description: '按章节标题检索' },
+      chapter_number: { type: 'integer', description: '从1开始的目录章号' },
     },
     output: {
       schema: looseObject({ total: { type: 'integer' }, chapters: { type: 'array' }, has_more: { type: 'boolean' } }),
@@ -191,6 +194,7 @@ function toolDirectory() {
       book_id: args.book_id,
       offset: args.offset ?? 0,
       limit: args.limit ?? 30,
+      query: args.query, chapter_number: args.chapter_number,
     }),
   };
 }
@@ -354,8 +358,25 @@ export function apply(ctx) {
     }
   });
 
+  register('/api/fanqie/reading', async request => {
+    try {
+      const body = await readJsonBody(request);
+      return ok(await readingAction(body.action, scalarParams(body.params, 'params')));
+    } catch (error) { return fail(error); }
+  });
+
   // AI 问答工具：注册/释放随插件生命周期，与界面走同一业务通道。
   for (const definition of [
+    { name: 'fanqie_local_reading', description: '本地书架与续读位置，action=list/get/save；本地笔记 notes-list/notes-add/notes-update/notes-delete/notes-export，notes-delete 仅删除指定 profile 的单条本地笔记。kind=bookmark/highlight/note。stats/activity 本地阅读统计与幂等分段上报；backup-export/backup-preview/backup-restore 备份与合并恢复；updates-check 按book_id检查追更。recommend 按query/书架标签或同作者找书，非官方个性化。不修改官方。',
+      parameters: Object.fromEntries(['action','profile','book_id','book_name','tags','status','item_id','paragraph_index','paragraph_offset','scroll_top','query','kind','text','thought','chapter_title','note_id','offset','limit','start_date','end_date','seconds','event_id','content'].map(key => [key,{ type: ['scroll_top','paragraph_index','paragraph_offset','offset','limit','seconds'].includes(key) ? 'integer' : 'string', description: key, ...(key === 'action' ? { required: true } : {}) }])),
+      output: { schema: looseObject({}), render: (_args,value) => textBlock(JSON.stringify(value)) },
+      execute: ({action,...params}) => readingAction(action, scalarParams(params,'params'))
+    },
+    { name: 'fanqie_export_highlights', description: '完整翻页导出本人划线 Markdown/JSON 内容。',
+      parameters: { book_id: { type: 'string', required: true, description: '书籍ID' }, format: { type: 'string', description: 'markdown/json' } },
+      output: { schema: looseObject({}), render: (_args,value) => textBlock(value.content || '') },
+      execute: args => callAccount('export-highlights', args)
+    },
     toolSearch(), toolDetail(), toolDirectory(), toolRead(),
     toolBookshelf(), toolHighlights(), toolComments(),
   ]) {

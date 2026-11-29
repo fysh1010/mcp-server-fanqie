@@ -227,17 +227,30 @@ export class WebsiteClient {
   async comments(bookId, count, offset, cursor) {
     id(bookId, 'book_id');
     cursor = cursorValue(cursor);
+    let resultOffset = offset;
+    if (cursor) {
+      try {
+        const cursorOffset = JSON.parse(cursor)?.offset;
+        if (Number.isSafeInteger(cursorOffset) && cursorOffset >= 0) resultOffset = cursorOffset;
+      } catch {}
+    }
     const body = JSON.stringify({ business_param: { book_id: bookId, need_count: true, fold_type: 1 },
       comment_source: 1, comment_type: 2, count, group_id: bookId, group_type: 1, server_channel: 5, sort: 1,
       ...(cursor ? { cursor } : offset ? { cursor: JSON.stringify({ offset }) } : {}) });
     const data = await this.request(`/novel/commentapi/comment/list/${bookId}/v1?${appQuery()}`, true,
       'https://reading.snssdk.com', { signed: true, body });
     if (!data?.common_list_info || !Array.isArray(data.data_list)) throw new ApiError(502, '官方评论结构变化', 'UPSTREAM_FORMAT');
-    return commentResults(data, bookId, offset);
+    return commentResults(data, bookId, resultOffset);
   }
 }
 
 export const endpointCapabilities = {
+  '/api/reading/list': '本地书架 list/get；POST save 保存状态、标签和段落续读位置',
+  '/api/reading/notes-list': '本地笔记检索与分页；POST notes-add/notes-update/notes-delete；notes-export 导出 Markdown',
+  '/api/reading/stats': '上海时区的本地活跃阅读统计；POST activity 幂等上报1-60秒',
+  '/api/reading/backup-export': '导出本地阅读资料；POST backup-preview 预览，POST backup-restore 合并恢复',
+  '/api/reading/updates-check': 'POST：查询官方目录，检查基线之后新增章节及续读之后章节数',
+  '/api/reading/recommend': '基于题材标签、关键词或同作者的候选找书，非官方个性化推荐',
   '/api/account/login/start': 'POST：生成本人账号登录二维码', '/api/account/login/poll': 'POST：检查本人扫码结果',
   '/api/account/status': '本地账号登录状态', '/api/account/logout': 'POST：清除本机登录凭据',
   '/api/account/bookshelf': '本人书架及已同步阅读位置', '/api/account/progress': '本人已同步阅读进度与章节标题',
@@ -258,10 +271,20 @@ export async function dispatch(client, pathname, p) {
     case '/api/detail': return client.detail(bookId());
     case '/api/book':
     case '/api/directory': {
-      const paged = p.has('offset') || p.has('limit');
+      const paged = p.has('query') || p.has('chapter_number') || p.has('offset') || p.has('limit');
       const offset = integer(p.get('offset'), 0, 0, 100000);
       const limit = integer(p.get('limit'), 50, 1, 200);
       const data = await client.directory(bookId(), pathname === '/api/directory');
+      if (p.has('chapter_number')) {
+        const number = integer(p.get('chapter_number'), 1, 1, 100000);
+        if (number > data.total) throw new ApiError(400, '章号超过目录范围', 'INVALID_ARGUMENT');
+        return { ...data, chapters: data.chapters.slice(number - 1, number), returned: 1, has_more: false, next_offset: null };
+      }
+      if (p.has('query')) {
+        const query = p.get('query').trim();
+        data.chapters = data.chapters.filter(ch => ch.title.includes(query));
+        data.total = data.chapters.length;
+      }
       if (!paged) return data;
       const chapters = data.chapters.slice(offset, offset + limit);
       const has_more = offset + chapters.length < data.total;

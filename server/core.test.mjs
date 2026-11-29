@@ -39,6 +39,8 @@ test('HTTP wrapper preserves old envelopes and enforces localhost, origin and to
   const body = await response.json(); assert.equal(body.code, 200); assert.equal(body.data.status, 'ok');
   const unsupported = await fetch(url + '/api/ios/register', { headers: { Authorization: 'Bearer test-secret' } });
   assert.equal(unsupported.status, 501); assert.equal((await unsupported.json()).error, 'UNSUPPORTED_CAPABILITY');
+  const deleteViaGet = await fetch(url + '/api/reading/notes-delete', { headers: { Authorization: 'Bearer test-secret' } });
+  assert.equal(deleteViaGet.status, 405);
 });
 test('duplicate concurrent upstream requests are coalesced', async () => {
   let calls = 0;

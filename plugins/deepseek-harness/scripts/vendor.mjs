@@ -21,7 +21,7 @@ const vendorDir = join(packageDir, 'vendor');
 
 /** 同步清单：仓库相对路径 → 期望的 sha256（留空表示不做固定，只做同步）。 */
 const FILES = [
-  'server/core.mjs',
+  'server/reading.mjs', 'server/reading-data.mjs', 'server/reading-discovery.mjs', 'server/core.mjs',
   'server/client.mjs',
   'server/accounts.mjs',
   'server/local-index.mjs',

@@ -45,7 +45,7 @@ async function post(route, body) {
   return route.fetch(request);
 }
 
-test('Host 半声明 connection+tools 硬依赖并注册四个 /api/fanqie 通道', () => {
+test('Host 半声明 connection+tools 硬依赖并注册五个 /api/fanqie 通道', () => {
   assert.deepEqual(inject, ['connection', 'tools']);
   const { ctx, routes, labels } = fakeHost();
   apply(ctx);
@@ -53,23 +53,24 @@ test('Host 半声明 connection+tools 硬依赖并注册四个 /api/fanqie 通�
     '/api/fanqie/account',
     '/api/fanqie/capabilities',
     '/api/fanqie/dispatch',
-    '/api/fanqie/ping',
+    '/api/fanqie/ping', '/api/fanqie/reading',
   ]);
   for (const route of routes.values()) {
     assert.deepEqual(route.methods, ['POST']);
     assert.equal(route.requestBody, 'buffered');
     assert.equal(typeof route.fetch, 'function');
   }
-  assert.equal(labels.length, 11);
+  assert.equal(labels.length, 14);
 });
 
-test('注册七个 AI 问答工具，输出渲染不抛错且不泄露实现细节', () => {
+test('注册九个 AI 问答工具，输出渲染不抛错且不泄露实现细节', () => {
   const { ctx, tools } = fakeHost();
   apply(ctx);
   assert.deepEqual([...tools.keys()].sort(), [
     'fanqie_book_comments',
     'fanqie_book_detail',
     'fanqie_book_directory',
+    'fanqie_export_highlights', 'fanqie_local_reading',
     'fanqie_my_bookshelf',
     'fanqie_my_highlights',
     'fanqie_read_chapter',

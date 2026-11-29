@@ -22,6 +22,11 @@ test('CLI rejects misspelled commands, extra arguments and incompatible options'
     await assert.rejects(executeCLI(args), e => e.code === 400);
   }
 });
+test('CLI help documents the registered highlight export command', async () => {
+  const result = await executeCLI(['help']);
+  assert.match(result.data.help, /export-highlights <book_id>/);
+  assert.match(result.data.help, /--format markdown\|json/);
+});
 test('installed skill runs independently of repository and npm dependencies', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'fanqie-skill-test-'));
   const installed = await installSkill(parent);

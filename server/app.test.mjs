@@ -27,7 +27,7 @@ test('comments return the entire upstream text and preserve opaque next-page cur
   assert.equal(posted.cursor, cursor);
   assert.equal(result.comments[0].text, text); assert.equal(result.comments[0].content, text);
   assert.equal(result.comments[0].comment_id, '12345678901234567890');
-  assert.equal(result.cursor, cursor); assert.equal(result.client_truncated, false);
+  assert.equal(result.cursor, cursor); assert.equal(result.offset, 2); assert.equal(result.client_truncated, false);
   await assert.rejects(dispatch(client, '/api/comment', new URLSearchParams({ book_id: '1', count: '101' })), e => e.code === 400);
 });
 test('category search reads video_data for dramas and book_data for manga', async () => {

@@ -74,10 +74,10 @@ export class FanQieApi {
    * 获取书籍目录
    * @param bookId 书籍ID
    */
-  public async getBookDirectory(bookId: string, offset?: number, limit?: number): Promise<any> {
+  public async getBookDirectory(bookId: string, offset?: number, limit?: number, query?: string, chapter_number?: number): Promise<any> {
     try {
       const response = await this.axiosInstance.get('/api/book', {
-        params: { book_id: bookId, offset, limit }
+        params: { book_id: bookId, offset, limit, query, chapter_number }
       });
       return this.handleResponse(response);
     } catch (error: any) {
@@ -89,10 +89,10 @@ export class FanQieApi {
    * 获取简化目录
    * @param bookId 书籍ID
    */
-  public async getSimpleDirectory(bookId: string, offset?: number, limit?: number): Promise<any> {
+  public async getSimpleDirectory(bookId: string, offset?: number, limit?: number, query?: string, chapter_number?: number): Promise<any> {
     try {
       const response = await this.axiosInstance.get('/api/directory', {
-        params: { book_id: bookId, offset, limit }
+        params: { book_id: bookId, offset, limit, query, chapter_number }
       });
       return this.handleResponse(response);
     } catch (error: any) {
@@ -275,6 +275,11 @@ export class FanQieApi {
     const method = ['login/start', 'login/poll', 'logout'].includes(action) ? 'post' : 'get';
     const response = await this.axiosInstance.request({ method, url: `/api/account/${action}`, params });
     return this.handleResponse(response);
+  }
+
+  public async reading(action: string, params: Record<string, unknown>): Promise<any> {
+    const write = ['save','notes-add','notes-update','notes-delete','activity','backup-restore','backup-preview','updates-check'].includes(action);
+    return this.handleResponse(await this.axiosInstance.request({ url: '/api/reading/' + action, method: write ? 'POST' : 'GET', ...(write ? { data: params } : { params }) }));
   }
 
   private handleResponse(response: any): any {

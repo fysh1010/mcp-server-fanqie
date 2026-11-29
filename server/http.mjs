@@ -1,3 +1,4 @@
+import { readingAction } from './reading.mjs';
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { ApiError, dispatch } from './core.mjs';
@@ -20,7 +21,29 @@ export function createApiServer(client, { token = process.env.FANQIE_LOCAL_TOKEN
       }
       const url = new URL(req.url, 'http://127.0.0.1');
       let data;
-      if (url.pathname.startsWith('/api/account/')) {
+      if (url.pathname.startsWith('/api/reading/')) {
+        const action = url.pathname.slice('/api/reading/'.length);
+        if (req.method !== (['save','notes-add','notes-update','notes-delete','activity','backup-preview','backup-restore','updates-check'].includes(action) ? 'POST' : 'GET')) throw new ApiError(405, '请求方法错误');
+        const params = new URLSearchParams(url.searchParams);
+        if (req.method === 'POST') {
+          const chunks = []; let bytes = 0;
+          for await (const chunk of req) {
+            bytes += chunk.length;
+            if (bytes > 6 * 1024 * 1024) throw new ApiError(413, '请求体过大');
+            chunks.push(chunk);
+          }
+          if (bytes) {
+            let body;
+            try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new ApiError(400, '请求体必须是 JSON'); }
+            if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, '请求体必须是对象');
+            for (const [key,value] of Object.entries(body)) {
+              if (!['string','number'].includes(typeof value)) throw new ApiError(400, '参数必须是字符串或数字');
+              params.set(key,String(value));
+            }
+          }
+        }
+        data = await readingAction(action, params, undefined, client);
+      } else if (url.pathname.startsWith('/api/account/')) {
         const action = url.pathname.slice('/api/account/'.length);
         const method = ['login/start', 'login/poll', 'logout'].includes(action) ? 'POST' : 'GET';
         if (req.method !== method) throw new ApiError(405, `此接口要求 ${method}`, 'METHOD_NOT_ALLOWED');

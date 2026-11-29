@@ -177,6 +177,7 @@ window.__ModuleLoader__.load({
       return payload.value;
     }
     const apiDispatch = (pathname, params, signal) => callChannel('dispatch', { pathname, params: params || {} }, signal);
+    const apiReading = (action, params, signal) => callChannel('reading', { action, params: params || {} }, signal);
     const apiAccount = (action, params, signal) => callChannel('account', { action, params: params || {} }, signal);
 
     // ---------------------------------------------------------------- 工具
@@ -293,6 +294,22 @@ window.__ModuleLoader__.load({
 
     // ---------------------------------------------------------------- 设计系统
     const CSS = `
+.fq-note-tools { padding: 8px 14px; border-top: 1px solid var(--fq-line); max-height: 40vh; overflow: auto; }
+.fq-note-tools textarea, .fq-shelf-entry textarea { display: block; width: 100%; min-height: 72px; resize: vertical; box-sizing: border-box; margin: 6px 0 12px; }
+.fq-note-quote { margin: 12px 0; padding: 8px 12px; border-left: 3px solid var(--fq-brand); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* —— 阅读书架：纸页分隔、紧凑工具栏 —— */
+.fq-reading-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 18px 0; }
+.fq-reading-metrics .fq-stat { display:flex; flex-direction:column; gap:6px; }
+.fq-reading-rank { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--fq-line); }
+.fq-local-shelf details { margin-top:18px; }
+.fq-local-shelf summary { cursor:pointer; font-weight:600; }
+.fq-local-shelf { margin: 24px 0; padding: 18px 14px; border: 1px solid var(--fq-line); border-top: 3px solid var(--fq-brand); border-radius: 4px 4px 14px 14px; background: var(--fq-panel); }
+.fq-shelf-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.fq-shelf-filters > * { flex: 1 1 100px; min-width: 0; }
+.fq-shelf-entry { padding: 12px 0; border-top: 1px solid var(--fq-line); }
+.fq-shelf-entry > button { font-family: 'Noto Serif SC', 'Songti SC', serif; font-size: 17px; text-align: left; overflow-wrap: anywhere; }
+.fq-root :focus-visible { outline: 2px solid var(--fq-brand); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .fq-root * { animation: none !important; transition: none !important; } }
 /* —— 外壳与品牌 —— */
 .fq-root { --fq-brand: #ff512f; --fq-brand-2: #ff8a3d; --fq-ink: var(--dsw-alias-label-primary); --fq-ink-2: var(--dsw-alias-label-secondary); --fq-ink-3: var(--dsw-alias-label-tertiary);
   --fq-bg: var(--dsw-alias-bg-base); --fq-panel: var(--dsw-alias-bg-layer-1); --fq-panel-2: var(--dsw-alias-bg-layer-2);
@@ -556,10 +573,213 @@ window.__ModuleLoader__.load({
     }
 
     // ---------------------------------------------------------------- 页面
+    function downloadReading(content, filename, type = 'application/json') {
+      const url = URL.createObjectURL(new Blob([content], {type}));
+      const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+    function ReadingDiscovery({onOpen}) {
+      const [query,setQuery]=React.useState('');
+      const [state,setState]=React.useState({results:[]});
+      const search=async()=>{
+        setState({results:[],loading:true});
+        try {setState(await apiReading('recommend',{query,limit:10}));}
+        catch(e){setState({results:[],error:errorText(e).message});}
+      };
+      return h('section',{className:'fq-local-shelf'},h(SectionLabel,null,'下一本读什么'),
+        h('p',{className:'fq-muted'},'按关键词或书架题材标签寻找候选书 · 排除已收藏书籍'),
+        h('form',{className:'fq-shelf-filters',onSubmit:e=>{e.preventDefault();search();}},
+          h('input',{className:'fq-input',value:query,maxLength:100,placeholder:'例如：科幻；留空使用书架标签','aria-label':'找书关键词',onChange:e=>setQuery(e.target.value)}),
+          h('button',{type:'submit',className:'fq-btn',disabled:state.loading},state.loading?'查找中…':'找书')),
+        state.error?h('p',{role:'alert',className:'fq-error'},state.error):null,
+        state.warnings?.map((warning,i)=>h('p',{className:'fq-muted',key:i},warning.query+'：'+warning.message)),
+        state.notice?h('p',{className:'fq-muted'},state.notice):null,
+        state.notice&&!state.results.length?h('p',{className:'fq-muted'},'本次候选中没有匹配的新书，可以换个题材词。'):null,
+        state.results.map(book=>h('article',{className:'fq-shelf-entry',key:book.book_id},
+          h('button',{type:'button',className:'fq-btn fq-btn-ghost',onClick:()=>onOpen(book)},book.book_name || book.book_id),
+          h('p',{className:'fq-muted'},(book.author || '')+' · '+book.reasons.join('；')))));
+    }
+    function ReadingOverview({onRestored}) {
+      const [stats,setStats] = React.useState(null);
+      const [range,setRange] = React.useState({start_date:'',end_date:''});
+      const [error,setError] = React.useState('');
+      const [busy,setBusy] = React.useState(false);
+      const [restore,setRestore] = React.useState(null);
+      const load = () => apiReading('stats',range).then(data=>{setStats(data);setError('');}).catch(e=>setError(errorText(e).message));
+      React.useEffect(()=>{load();},[range.start_date,range.end_date]);
+      const exportBackup = async () => {
+        setBusy(true);try {const data=await apiReading('backup-export');downloadReading(data.content,'fanqie-reading-backup.json');setError('');}
+        catch(e){setError(errorText(e).message);}finally{setBusy(false);}
+      };
+      const preview = async file => {
+        if(!file)return;setBusy(true);setRestore(null);
+        try {
+          if(file.size>5*1024*1024)throw new Error('备份不能超过5MB');
+          const content=await file.text();const result=await apiReading('backup-preview',{content});
+          setRestore({content,...result});setError('');
+        }catch(e){setError(errorText(e).message);}finally{setBusy(false);}
+      };
+      const apply = async () => {
+        setBusy(true);try {await apiReading('backup-restore',{content:restore.content});setRestore(null);onRestored();}
+        catch(e){setError(errorText(e).message);}finally{setBusy(false);}
+      };
+      return h('section',{className:'fq-local-shelf','aria-label':'阅读统计与数据管理'},
+        h(SectionLabel,null,'阅读足迹'),
+        h('p',{className:'fq-muted'},'仅记录本插件活跃阅读时间 · 上海时区 · 不包含官方 App 历史'),
+        h('div',{className:'fq-shelf-filters'},
+          h('label',null,'开始日期',h('input',{type:'date',className:'fq-input',value:range.start_date,onChange:e=>setRange({...range,start_date:e.target.value})})),
+          h('label',null,'结束日期',h('input',{type:'date',className:'fq-input',value:range.end_date,onChange:e=>setRange({...range,end_date:e.target.value})}))),
+        stats ? h('div',{className:'fq-reading-metrics'},
+          [[Math.floor(stats.seconds/60)+' 分钟','累计活跃阅读'],[stats.reading_days+' 天','阅读天数'],[stats.books_read+' 本','阅读书籍'],[stats.chapters_visited+' 章','访问章节']].map(([value,label])=>h('div',{className:'fq-stat',key:label},h('strong',{className:'fq-stat-num'},value),h('span',{className:'fq-stat-label'},label)))) : null,
+        stats?.books.slice(0,5).map(book=>h('div',{className:'fq-reading-rank',key:book.book_id},h('span',null,book.book_name),h('span',null,Math.floor(book.seconds/60)+' 分 '+book.seconds%60+' 秒'))),
+        h('details',null,h('summary',null,'资料备份与恢复'),
+          h('p',{className:'fq-muted'},'书架、笔记与本地统计可跨设备迁移；不包含登录凭据。恢复按时间合并，保留较新资料。'),
+          h('div',{className:'fq-shelf-filters'},h('button',{type:'button',className:'fq-btn',disabled:busy,onClick:exportBackup},'导出备份'),
+            h('label',{className:'fq-btn'},'选择备份并预览',h('input',{type:'file',accept:'.json,application/json',disabled:busy,onChange:e=>{preview(e.target.files[0]);e.target.value='';}}))),
+          restore ? h('div',null,h('p',{role:'status'},Object.entries(restore.counts).map(([key,n])=>({books:'书架',notes:'笔记',activity:'计时'})[key]+'：新增 '+n.added+'，更新 '+n.updated+'，保留 '+n.kept).join('；')),
+            h('button',{type:'button',className:'fq-btn fq-btn-brand',disabled:busy,onClick:apply},'确认合并恢复'),
+            h('button',{type:'button',className:'fq-btn',disabled:busy,onClick:()=>setRestore(null)},'取消')) : null),
+        busy ? h('p',{role:'status',className:'fq-muted'},'正在处理…') : null,
+        error ? h('p',{role:'alert',className:'fq-error'},error) : null);
+    }
+    function ReadingActivity({chapter}) {
+      React.useEffect(()=>{
+        let last=Date.now(), lastInput=Date.now(), pending=null, sending=false;
+        const touch=()=>{lastInput=Date.now();};
+        const send=async()=>{
+          if(!pending || sending)return;sending=true;
+          try {await apiReading('activity',pending);pending=null;}catch {}finally{sending=false;}
+        };
+        const reset=()=>{last=Date.now();};
+        document.addEventListener('visibilitychange',reset);window.addEventListener('blur',reset);window.addEventListener('focus',reset);
+        const timer=setInterval(()=>{
+          const now=Date.now(), seconds=Math.floor((now-last)/1000);last=now;
+          if(pending){send();return;}
+          if(document.visibilityState !== 'visible' || !document.hasFocus() || now-lastInput>90000 || seconds<1 || seconds>20)return;
+          pending={book_id:chapter.book_id,item_id:chapter.item_id,seconds,event_id:crypto.randomUUID()};send();
+        },15000);
+        for(const name of ['pointerdown','keydown','wheel','touchstart'])window.addEventListener(name,touch,{passive:true});
+        return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',reset);window.removeEventListener('blur',reset);window.removeEventListener('focus',reset);for(const name of ['pointerdown','keydown','wheel','touchstart'])window.removeEventListener(name,touch);};
+      },[chapter.book_id,chapter.item_id]);
+      return null;
+    }
+    function LocalNotes(props) {
+      const [query,setQuery] = React.useState('');
+      const [kind,setKind] = React.useState('');
+      const [state,setState] = React.useState({notes:[],loading:true});
+      const [revision,setRevision] = React.useState(0);
+      React.useEffect(() => {
+        const controller = new AbortController();
+        setState({notes:[],loading:true});
+        apiReading('notes-list',{query,kind,limit:50},controller.signal).then(data=>setState({...data,loading:false})).catch(e=>{if(!abortError(e))setState({notes:[],error:errorText(e).message});});
+        return ()=>controller.abort();
+      },[query,kind,revision]);
+      const more = () => {
+        setState(prev=>({...prev,loading:true}));
+        apiReading('notes-list',{query,kind,limit:50,offset:state.next_offset}).then(data=>setState(prev=>({...data,notes:prev.notes.concat(data.notes),loading:false}))).catch(e=>setState(prev=>({...prev,loading:false,error:errorText(e).message})));
+      };
+      return h('section',{className:'fq-local-shelf'},
+        h(SectionLabel,null,'阅读笔记'),
+        h('p',{className:'fq-muted'},'本地书签、划线与想法 · 按最近修改排序'),
+        h('div',{className:'fq-shelf-filters'},
+          h('input',{className:'fq-input',value:query,'aria-label':'搜索笔记',placeholder:'搜索原文、想法、书名或标签',onChange:e=>setQuery(e.target.value)}),
+          h('select',{className:'fq-input',value:kind,'aria-label':'笔记类型',onChange:e=>setKind(e.target.value)},[['','全部'],['bookmark','书签'],['highlight','划线'],['note','想法']].map(([value,label])=>h('option',{key:value,value},label)))),
+        state.error ? h('p',{className:'fq-error',role:'alert'},state.error) : null,
+        state.loading ? h(StateBlock,{lines:3}) : !state.notes.length ? h('p',{className:'fq-muted'},'还没有匹配的记录。阅读时可以保存段落与想法。') : null,
+        state.notes.map(note=>h('article',{key:note.note_id,className:'fq-shelf-entry'},
+          h('small',{className:'fq-muted'},({bookmark:'书签',highlight:'划线',note:'想法'})[note.kind]+' · '+(note.book_name || note.book_id)),
+          h('button',{className:'fq-btn fq-btn-ghost',type:'button',onClick:()=>props.onOpen(note)},note.chapter_title || '返回原文'),
+          note.text ? h('blockquote',{className:'fq-note-quote'},note.text) : null,
+          h('button',{className:'fq-btn fq-btn-ghost',type:'button',onClick:()=>{
+            if(!window.confirm('确定删除这条本地笔记吗？此操作不可撤销，不会影响番茄官方数据。'))return;
+            apiReading('notes-delete',{note_id:note.note_id}).then(()=>setRevision(x=>x+1)).catch(error=>setState(prev=>({...prev,error:errorText(error).message})));
+          }},'删除本地笔记'),
+          h('label',null,'我的想法',h('textarea',{className:'fq-input',defaultValue:note.thought || '',maxLength:20000,onBlur:e=>{
+            if(e.target.value === (note.thought || ''))return;
+            apiReading('notes-update',{note_id:note.note_id,thought:e.target.value}).then(()=>setRevision(x=>x+1)).catch(error=>setState(prev=>({...prev,error:errorText(error).message})));
+          }})))),
+        state.has_more && !state.loading ? h('button',{type:'button',className:'fq-btn',onClick:more},'加载更多笔记') : null);
+    }
+    function NoteComposer({chapter,bookName}) {
+      const [draft,setDraft] = React.useState(null);
+      const [message,setMessage] = React.useState('');
+      const [busy,setBusy] = React.useState(false);
+      const capture = kind => {
+        const canvas = document.querySelector('.fq-reader-canvas');
+        const selection = window.getSelection();
+        const selectedNode = selection?.anchorNode?.parentElement;
+        const validSelection = selectedNode && canvas?.contains(selectedNode);
+        const paragraphs = [...(canvas?.querySelectorAll('.fq-reader-body p') || [])];
+        let index = validSelection ? paragraphs.findIndex(p=>p.contains(selection.anchorNode)) : paragraphs.findIndex(p=>p.getBoundingClientRect().bottom > canvas.getBoundingClientRect().top);
+        if(index < 0)index=0;
+        setDraft({kind,text:kind === 'bookmark' ? '' : validSelection && selection.toString().trim() ? selection.toString() : paragraphs[index]?.textContent || '',thought:'',paragraph_index:index});
+        setMessage('');
+      };
+      const save = async () => {
+        setBusy(true);
+        try {
+          await apiReading('notes-add',{...draft,book_id:chapter.book_id,item_id:chapter.item_id,chapter_title:chapter.title || '',book_name:bookName || ''});
+          setDraft(null);setMessage('已保存到本地笔记');
+        }catch(e){setMessage(errorText(e).message || '保存失败');}finally{setBusy(false);}
+      };
+      return h('div',{className:'fq-note-tools'},
+        h('div',{className:'fq-shelf-filters'},[['bookmark','加书签'],['highlight','保存划线'],['note','写想法']].map(([kind,label])=>h('button',{type:'button',className:'fq-btn',key:kind,onMouseDown:e=>e.preventDefault(),onClick:()=>capture(kind)},label))),
+        draft ? h('div',null,
+          draft.kind !== 'bookmark' ? h('label',null,'摘录原文',h('textarea',{className:'fq-input',value:draft.text,maxLength:20000,onChange:e=>setDraft({...draft,text:e.target.value})})) : null,
+          h('label',null,'我的想法',h('textarea',{className:'fq-input',value:draft.thought,maxLength:20000,onChange:e=>setDraft({...draft,thought:e.target.value})})),
+          h('div',{className:'fq-shelf-filters'},h('button',{type:'button',className:'fq-btn fq-btn-brand',disabled:busy,onClick:save},busy?'保存中…':'保存'),h('button',{type:'button',className:'fq-btn',disabled:busy,onClick:()=>setDraft(null)},'取消'))) : null,
+        message ? h('p',{role:'status',className:'fq-muted'},message) : null);
+    }
+    function LocalShelf(props) {
+      const [books, setBooks] = React.useState([]);
+      const [updates,setUpdates] = React.useState({});
+      const [checking,setChecking] = React.useState('');
+      const [query, setQuery] = React.useState('');
+      const [status, setStatus] = React.useState('');
+      const [error, setError] = React.useState('');
+      const [loading, setLoading] = React.useState(true);
+      React.useEffect(() => {
+        const controller = new AbortController();
+        setLoading(true);
+        apiReading('list', { query, status }, controller.signal).then(data => { setBooks(data.books); setError(''); })
+          .catch(e => { if (!abortError(e)) setError(errorText(e).message || '书架读取失败'); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        return () => controller.abort();
+      }, [query, status]);
+      const save = async (book, patch) => {
+        try {
+          const result = await apiReading('save', { book_id: book.book_id, ...patch });
+          setBooks(rows => rows.map(row => row.book_id === book.book_id ? result.book : row)); setError('');
+        } catch (e) { setError(errorText(e).message || '保存失败'); }
+      };
+      const check = async book => {
+        setChecking(book.book_id);try {
+          const result=await apiReading('updates-check',{book_id:book.book_id});setUpdates(prev=>({...prev,[book.book_id]:result}));setError('');
+        }catch(e){setError(errorText(e).message);}finally{setChecking('');}
+      };
+      return h('section', { className: 'fq-local-shelf', 'aria-label': '本地书架' },
+        h(SectionLabel, null, '我的阅读书架'),
+        h('p', { className: 'fq-muted' }, '本机保存 · MCP、Skill 与插件共用'),
+        h('div', { className: 'fq-shelf-filters' },
+          h('input', { className: 'fq-input', value: query, placeholder: '搜索书名或标签', 'aria-label': '搜索本地书架', onChange: e => setQuery(e.target.value) }),
+          h('select', { className: 'fq-input', value: status, 'aria-label': '阅读状态筛选', onChange: e => setStatus(e.target.value) }, [['','全部'],['want','想读'],['reading','在读'],['finished','读完']].map(([value,label]) => h('option',{value,key:value},label)))),
+        error ? h('p', { role: 'alert', className: 'fq-error' }, error) : null,
+        loading ? h(StateBlock, { lines: 3 }) : !books.length ? h('p',{className:'fq-muted'},'书架还是空的。在书籍详情中收藏，或阅读一章后回来看看。') : books.map(book =>
+          h('article',{className:'fq-shelf-entry',key:book.book_id},
+            h('button',{type:'button',className:'fq-btn fq-btn-ghost',onClick:()=>props.onRecent(book)}, book.book_name || book.book_id),
+            h('div',{className:'fq-shelf-filters'},
+              h('select',{className:'fq-input',value:book.status || 'reading','aria-label':'阅读状态',onChange:e=>save(book,{status:e.target.value})},[['want','想读'],['reading','在读'],['finished','读完']].map(([value,label])=>h('option',{value,key:value},label))),
+              h('input',{className:'fq-input',defaultValue:book.tags || '',key:book.book_id+'tags',placeholder:'标签，以逗号分隔','aria-label':'书籍标签',onBlur:e=>{if(e.target.value !== (book.tags || '')) save(book,{tags:e.target.value});}})),
+            book.item_id ? h('small',{className:'fq-muted'},'已保存续读位置') : null,
+            h('button',{type:'button',className:'fq-btn',disabled:!!checking,onClick:()=>check(book)},checking===book.book_id?'检查中…':'检查更新'),
+            updates[book.book_id] ? h('div',{className:'fq-muted',role:'status'},
+              (updates[book.book_id].first_check?'已建立追更基线':updates[book.book_id].new_chapters===null?'目录变化，新增数量未知':'新增 '+updates[book.book_id].new_chapters+' 章')+' · 最新：'+(updates[book.book_id].latest_title || '暂无章节')+' · 续读之后：'+(updates[book.book_id].unread_after_position ?? '未知')+' 章',
+              updates[book.book_id].next_item_id ? h('button',{type:'button',className:'fq-btn',onClick:()=>props.onRecent({...book,item_id:updates[book.book_id].next_item_id})},'从下一章阅读') : null) : null)));
+    }
     function HomePage(props) {
       const [keyword, setKeyword] = React.useState('');
       const [tabType, setTabType] = React.useState('3');
       const [recent, setRecent] = React.useState(readRecent);
+      const [localRevision,setLocalRevision] = React.useState(0);
       const submit = () => {
         const key = keyword.trim();
         if (key) props.onSearch(key, tabType);
@@ -584,6 +804,10 @@ window.__ModuleLoader__.load({
             onClick: () => setTabType(code),
           }, t(`cat.${code}`)))),
         tabType !== '3' ? h('div', { className: 'fq-note' }, t('cat.notice')) : null,
+        h(ReadingDiscovery,{onOpen:props.onOpenBook}),
+        h(ReadingOverview,{key:'overview'+localRevision,onRestored:()=>setLocalRevision(x=>x+1)}),
+        h(LocalShelf, { key:'shelf'+localRevision, onRecent: props.onRecent }),
+        h(LocalNotes, { key:'notes'+localRevision, onOpen: props.onRecent }),
         h(SectionLabel, null, t('home.recent')),
         h('div', { className: 'fq-muted', style: { margin: '0 2px 8px' } }, t('home.recentNote')),
         recent.length === 0
@@ -648,7 +872,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'fq-row', style: { marginTop: 14 } },
             h('button', { type: 'button', className: 'fq-btn fq-btn-brand', onClick: props.onRead }, t('detail.read')),
             h('button', { type: 'button', className: 'fq-btn', onClick: props.onToc }, t('detail.toc')),
-            h('button', { type: 'button', className: 'fq-btn', onClick: props.onComments }, t('detail.comments'))),
+            h('button', { type: 'button', className: 'fq-btn', onClick: props.onComments }, t('detail.comments')), h('button', { type: 'button', className: 'fq-btn', onClick: props.onCollect }, '收藏到本地书架')),
           book.latest_chapter_title ? h('div', { className: 'fq-chips' },
             h('span', { className: 'fq-chip-static' }, `${t('detail.latest')} · ${asText(book.latest_chapter_title)}`)) : null,
           book.abstract ? h('div', { className: 'fq-abstract' },
@@ -663,6 +887,7 @@ window.__ModuleLoader__.load({
 
     function TocPage(props) {
       const state = props.state;
+      const [query, setQuery] = React.useState('');
       const pages = state.pageSize > 0 ? Math.max(1, Math.ceil(state.total / state.pageSize)) : 1;
       const page = state.pageSize > 0 ? Math.floor(state.offset / state.pageSize) + 1 : 1;
       return h('div', { className: 'fq-anim' },
@@ -672,6 +897,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'fq-chips', style: { justifyContent: 'space-between' } },
             h('span', { className: 'fq-chip-static' }, t('toc.count', { n: state.total })),
             h('span', { className: 'fq-chip-static' }, t('toc.page', { a: page, b: pages }))),
+          h('form', { onSubmit: e => { e.preventDefault(); props.onFind(query); }, style: { display: 'flex', gap: 8 } }, h('input', { className: 'fq-input', value: query, onChange: e => setQuery(e.target.value), placeholder: '搜索章节标题，或输入 #章号', 'aria-label': '目录检索' }), h('button', { className: 'fq-btn', type: 'submit' }, '查找')),
           state.data.map((chapter, index) => h('button', {
             type: 'button', className: 'fq-chapter', key: `${chapter.item_id}-${index}`,
             onClick: () => props.onOpen(chapter),
@@ -690,7 +916,13 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'fq-reader-wrap fq-paper fq-paper-' + state.theme },
         h('div', { className: 'fq-reader-top' },
           h('div', { className: 'fq-reader-top-fill', style: { width: `${Math.round((state.progress || 0) * 100)}%` } })),
-        h('div', { className: 'fq-reader-canvas', onScroll: props.onScroll },
+        h('div', { className: 'fq-reader-canvas', key: state.data && state.data.item_id, ref: el => { if (el && state.data && el.dataset.restored !== state.data.item_id) { el.dataset.restored = state.data.item_id; try {
+          const saved = state.data.resume;
+          const paragraphs = el.querySelectorAll('.fq-reader-body p');
+          const anchor = saved && paragraphs[saved.paragraph_index];
+          if (anchor) el.scrollTop = anchor.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop + (saved.paragraph_offset || 0);
+          else el.scrollTop = saved ? saved.scroll_top || 0 : Number(localStorage.getItem('fanqie-position.' + state.data.item_id)) || 0;
+        } catch {} } }, onScroll: props.onScroll },
           state.loading ? h(StateBlock, { lines: 6 }) : null,
           state.error ? h('div', { className: 'fq-empty' },
             h('div', { className: 'fq-error' }, state.error.message || t('state.error')),
@@ -706,6 +938,8 @@ window.__ModuleLoader__.load({
               paragraphs.map((line, index) => h('p', { key: index }, line))),
             h('div', { className: 'fq-reader-end' }, '— 本章完 —'),
             h('div', { className: 'fq-reader-meta', style: { marginTop: 10 } }, t('reader.localPosition'))) : null),
+        chapter ? h(ReadingActivity,{chapter}) : null,
+        chapter ? h(NoteComposer, {key:chapter.item_id,chapter,bookName:props.bookName}) : null,
         h('div', { className: 'fq-reader-bar' },
           h('button', { type: 'button', className: 'fq-icon-btn', title: t('reader.prev'), onClick: props.onPrev, disabled: !chapter || !chapter.previous_item_id }, '‹'),
           h('button', {
@@ -740,7 +974,23 @@ window.__ModuleLoader__.load({
 
     function HighlightsPage(props) {
       const state = props.state;
+      const [exporting, setExporting] = React.useState(false);
+      const [exportError, setExportError] = React.useState('');
+      const download = async format => {
+        setExporting(true); setExportError('');
+        try {
+          const result = await apiAccount('export-highlights', {book_id:state.book.book_id,format});
+          const url = URL.createObjectURL(new Blob([result.content], {type:format === 'json' ? 'application/json' : 'text/markdown;charset=utf-8'}));
+          const link = document.createElement('a'); link.href = url; link.download = 'fanqie-highlights-' + state.book.book_id + (format === 'json' ? '.json' : '.md'); link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+        } catch(e) {setExportError(errorText(e).message || '导出失败');} finally {setExporting(false);}
+      };
       return h('div', { className: 'fq-anim' },
+        h('div',{className:'fq-shelf-filters'},
+          h('button',{type:'button',className:'fq-btn fq-btn-brand',disabled:exporting,onClick:()=>download('markdown')},exporting ? '正在获取全部划线…' : '导出 Markdown'),
+          h('button',{type:'button',className:'fq-btn',disabled:exporting,onClick:()=>download('json')},'导出 JSON')),
+        h('p',{className:'fq-muted'},'自动读取全部分页，保留原文和章节来源。'),
+        exportError ? h('p',{role:'alert',className:'fq-error'},exportError) : null,
+
         state.loading && (state.highlights || []).length === 0 ? h(StateBlock, { lines: 4 }) : null,
         state.error ? h(StateBlock, { error: state.error, onRetry: props.onRetry }) : null,
         !state.loading && !state.error && (state.highlights || []).length === 0
@@ -877,6 +1127,8 @@ window.__ModuleLoader__.load({
         progress: [], progressHasMore: false, progressOffset: 0,
         highlightBooks: [], highlightBooksHasMore: false, highlightBooksOffset: 0,
       });
+      const positionSave = React.useRef(null);
+      React.useEffect(() => () => { if (positionSave.current) { clearTimeout(positionSave.current.timer); apiReading('save',positionSave.current.params).catch(() => {}); } }, []);
       const [highlights, setHighlights] = React.useState({ highlights: [], hasMore: false, cursor: null, loading: false, error: null, book: null });
 
       // 打开时带参数（guide / openTab params）：{ book_id, item_id }
@@ -920,24 +1172,27 @@ window.__ModuleLoader__.load({
         if (!bookId) return;
         openDetail(bookId, bookNameOf(book));
       }
-      function loadToc(bookId, offset) {
+      function loadToc(bookId, offset, filter = {}) {
         setView({ name: 'toc', bookId, bookName: view.bookName });
         setToc((prev) => ({ ...prev, loading: true, error: null, offset }));
-        apiDispatch('/api/directory', { book_id: bookId, offset, limit: 50 }, signal).then((data) => {
-          setToc({ data: data.chapters || [], total: data.total || 0, offset, pageSize: 50, loading: false, error: null });
+        apiDispatch('/api/directory', { book_id: bookId, offset, limit: 50, ...filter }, signal).then((data) => {
+          setToc({ data: data.chapters || [], total: data.total || 0, offset, pageSize: 50, filter, loading: false, error: null });
         }).catch((error) => {
           if (abortError(error)) return;
           setToc((prev) => ({ ...prev, loading: false, error: errorText(error) }));
         });
       }
-      function openReader(chapterRef) {
+      async function openReader(chapterRef) {
+        if (positionSave.current) { const pending = positionSave.current; positionSave.current = null; clearTimeout(pending.timer); try { await apiReading('save', pending.params); } catch {} }
         const itemId = asText(chapterRef.item_id);
         const bookId = asText(chapterRef.book_id) || asText(view.bookId) || asText(reader.data && reader.data.book_id);
         setView({ name: 'reader', bookId, bookName: view.bookName });
         setReader((prev) => ({ ...prev, data: null, loading: true, error: null, progress: 0, book: { book_id: bookId } }));
-        apiDispatch('/api/chapter', { item_id: itemId }, signal).then((data) => {
+        Promise.all([apiDispatch('/api/chapter', { item_id: itemId }, signal), apiReading('get', {book_id:bookId}, signal)]).then(([data, saved]) => {
+          data.resume = chapterRef.note_id ? chapterRef : saved.book && saved.book.item_id === itemId ? saved.book : null;
           setReader((prev) => ({ ...prev, data, loading: false, error: null, book: { book_id: data.book_id || bookId } }));
           const rid = asText(data.book_id || bookId);
+          apiReading('save', { book_id: rid, ...(view.bookName ? {book_name:view.bookName} : {}), item_id: asText(data.item_id) }).catch(() => {});
           pushRecent({ book_id: rid, book_name: view.bookName || '', item_id: asText(data.item_id), title: asText(data.title), cover: coverCache.get(rid) || '' });
         }).catch((error) => {
           if (abortError(error)) return;
@@ -1179,6 +1434,7 @@ window.__ModuleLoader__.load({
           view.name !== 'account' ? h('button', { type: 'button', className: 'fq-btn fq-btn-ghost', onClick: openAccount }, t('nav.account')) : null) : null,
         h('div', { className: 'fq-scroll', style: view.name === 'reader' ? { padding: 0, display: 'flex', flexDirection: 'column', minHeight: 0 } : undefined },
           view.name === 'home' ? h(HomePage, {
+            onOpenBook: openBookFromRecord,
             onSearch: (key, tabType) => runSearch(key, tabType, 0, false),
             onRecent: (row) => {
               if (row.item_id) openReader(row);
@@ -1197,16 +1453,18 @@ window.__ModuleLoader__.load({
             onToc: () => loadToc(view.bookId, 0),
             onComments: () => loadComments(0, false),
             onRead: () => loadToc(view.bookId, 0),
+            onCollect: () => apiReading('save', { book_id: view.bookId, book_name: view.bookName || '', status: 'want' }).then(() => setView({name:'home'})).catch(error => setDetail(prev => ({...prev,error:errorText(error)}))),
           }) : null,
           view.name === 'toc' ? h(TocPage, {
             state: toc,
+            onFind: query => loadToc(view.bookId,0,/^#[1-9][0-9]*$/.test(query.trim()) ? {chapter_number:Number(query.trim().slice(1))} : {query}),
             onOpen: openReader,
-            onPrev: () => loadToc(view.bookId, Math.max(0, toc.offset - toc.pageSize)),
-            onNext: () => loadToc(view.bookId, toc.offset + toc.pageSize),
-            onRetry: () => loadToc(view.bookId, toc.offset),
+            onPrev: () => loadToc(view.bookId, Math.max(0, toc.offset - toc.pageSize), toc.filter),
+            onNext: () => loadToc(view.bookId, toc.offset + toc.pageSize, toc.filter),
+            onRetry: () => loadToc(view.bookId, toc.offset, toc.filter),
           }) : null,
           view.name === 'reader' ? h(ReaderPage, {
-            state: reader,
+            state: reader, bookName: view.bookName,
             canPrev: !!(reader.data && reader.data.previous_item_id),
             canNext: !!(reader.data && reader.data.next_item_id),
             onPrev: () => moveChapter(-1),
@@ -1217,6 +1475,18 @@ window.__ModuleLoader__.load({
             onCycleLead: cycleLead,
             onScroll: (event) => {
               const el = event.currentTarget;
+              try { if (reader.data) localStorage.setItem('fanqie-position.' + reader.data.item_id, String(el.scrollTop)); } catch {}
+              if (reader.data) {
+                const top = el.getBoundingClientRect().top;
+                const paragraphs = [...el.querySelectorAll('.fq-reader-body p')];
+                let index = paragraphs.findIndex(p => p.getBoundingClientRect().bottom > top);
+                if (index < 0) index = 0;
+                const params = { book_id: asText(reader.data.book_id || view.bookId), item_id: asText(reader.data.item_id),
+                  scroll_top: Math.round(el.scrollTop), paragraph_index: index,
+                  paragraph_offset: Math.max(0, Math.round(top - (paragraphs[index]?.getBoundingClientRect().top || top))) };
+                if (positionSave.current) clearTimeout(positionSave.current.timer);
+                positionSave.current = { params, timer: setTimeout(() => { apiReading('save',params).catch(() => {}); positionSave.current = null; }, 600) };
+              }
               const max = el.scrollHeight - el.clientHeight;
               const progress = max > 4 ? Math.min(1, el.scrollTop / max) : 0;
               setReader((prev) => (Math.abs((prev.progress || 0) - progress) > 0.01 ? { ...prev, progress } : prev));

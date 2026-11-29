@@ -69,10 +69,10 @@ export class FanQieApi {
      * 获取书籍目录
      * @param bookId 书籍ID
      */
-    async getBookDirectory(bookId, offset, limit) {
+    async getBookDirectory(bookId, offset, limit, query, chapter_number) {
         try {
             const response = await this.axiosInstance.get('/api/book', {
-                params: { book_id: bookId, offset, limit }
+                params: { book_id: bookId, offset, limit, query, chapter_number }
             });
             return this.handleResponse(response);
         }
@@ -84,10 +84,10 @@ export class FanQieApi {
      * 获取简化目录
      * @param bookId 书籍ID
      */
-    async getSimpleDirectory(bookId, offset, limit) {
+    async getSimpleDirectory(bookId, offset, limit, query, chapter_number) {
         try {
             const response = await this.axiosInstance.get('/api/directory', {
-                params: { book_id: bookId, offset, limit }
+                params: { book_id: bookId, offset, limit, query, chapter_number }
             });
             return this.handleResponse(response);
         }
@@ -267,6 +267,10 @@ export class FanQieApi {
         const method = ['login/start', 'login/poll', 'logout'].includes(action) ? 'post' : 'get';
         const response = await this.axiosInstance.request({ method, url: `/api/account/${action}`, params });
         return this.handleResponse(response);
+    }
+    async reading(action, params) {
+        const write = ['save', 'notes-add', 'notes-update', 'notes-delete', 'activity', 'backup-restore', 'backup-preview', 'updates-check'].includes(action);
+        return this.handleResponse(await this.axiosInstance.request({ url: '/api/reading/' + action, method: write ? 'POST' : 'GET', ...(write ? { data: params } : { params }) }));
     }
     handleResponse(response) {
         const { data } = response;

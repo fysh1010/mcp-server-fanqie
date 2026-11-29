@@ -336,6 +336,24 @@ export class AccountClient {
 }
 
 export async function dispatchAccount(client, action, p) {
+  if (action === 'export-highlights') {
+    const bookId = id(p.get('book_id')), account = p.get('account') || 'default';
+    const format = p.get('format') || 'markdown';
+    if (!['markdown','json'].includes(format)) throw new ApiError(400, '导出格式必须是 markdown/json');
+    const rows = new Map(), seen = new Set(); let cursor;
+    for (let page = 0; page < 100; page++) {
+      const data = await client.highlights(account, bookId, 100, cursor);
+      for (const row of data.highlights) rows.set(row.highlight_id, row);
+      if (!data.has_more) {
+        const highlights = [...rows.values()];
+        return { book_id: bookId, complete: true, returned: highlights.length, format, source: 'official_account_highlights',
+          content: format === 'json' ? JSON.stringify(highlights, null, 2) : '# 收藏划线\n\n' + highlights.map(row => '## ' + (row.chapter_title || row.item_id) + '\n\n' + row.text + '\n\n来源：https://fanqienovel.com/reader/' + row.item_id).join('\n\n') };
+      }
+      if (!data.cursor || seen.has(data.cursor)) throw new ApiError(502, '划线游标未前进');
+      cursor = data.cursor; seen.add(cursor);
+    }
+    throw new ApiError(422, '导出超过100页，已停止，未返回不完整结果');
+  }
   const account = profileName(p.get('account') || 'default');
   switch (action) {
     case 'login/start': return client.loginStart(account);

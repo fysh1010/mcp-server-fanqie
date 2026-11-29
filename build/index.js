@@ -9,11 +9,13 @@ import { CallToolRequestSchema, ListToolsRequestSchema, } from "@modelcontextpro
 import { FanQieApi } from "./FanQieApi.js";
 const accountProperty = { type: 'string', pattern: '^[a-z0-9][a-z0-9_-]{0,31}$', default: 'default', description: 'Local profile name. Each profile must be authorized by its owner.' };
 const accountActions = {
+    export_my_highlights: 'export-highlights',
     start_account_login: 'login/start', poll_account_login: 'login/poll', get_account_status: 'status',
     get_my_bookshelf: 'bookshelf', get_my_reading_progress: 'progress', logout_account: 'logout',
     get_my_highlight_books: 'highlight-books', get_my_highlights: 'highlights',
 };
 const accountTools = [
+    { name: 'export_my_highlights', description: '完整翻页导出本人单本书划线，返回 Markdown/JSON 内容；不包含独立想法。', inputSchema: { type: 'object', properties: { account: accountProperty, book_id: { type: 'string' }, format: { type: 'string', enum: ['markdown', 'json'] } }, required: ['book_id'] } },
     { name: 'start_account_login', description: 'Start official QR login for the user\'s own account. Show the QR image and instructions; the user must scan and confirm on their phone.',
         inputSchema: { type: 'object', properties: { account: accountProperty } } },
     { name: 'poll_account_login', description: 'Check a requested QR login, no more often than every 3 seconds. Never ask the user to paste passwords or cookies.',
@@ -49,6 +51,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     return {
         tools: [
             ...accountTools,
+            { name: 'local_reading', description: '本地书架续读 list/get/save；笔记 notes-add/notes-update/notes-delete/notes-list/notes-export。notes-delete 仅删除指定 profile 的一条本地笔记，不影响官方账号数据。kind=bookmark/highlight/note；stats 按日期统计本地活跃阅读；activity 上报1-60秒，event_id幂等；backup-export/backup-preview/backup-restore 导出、预览及合并恢复；updates-check 按 book_id 检查目录追更。recommend 基于query/书架标签或同作者发现候选书，非官方个性化。本地资料不修改官方。', inputSchema: { type: 'object', properties: {
+                        action: { type: 'string', enum: ['list', 'get', 'save', 'notes-list', 'notes-add', 'notes-update', 'notes-delete', 'notes-export', 'stats', 'activity', 'backup-export', 'backup-preview', 'backup-restore', 'updates-check', 'recommend'] }, profile: { type: 'string' }, book_id: { type: 'string' }, book_name: { type: 'string' }, tags: { type: 'string' }, status: { type: 'string', enum: ['want', 'reading', 'finished'] }, item_id: { type: 'string' }, paragraph_index: { type: 'integer', minimum: 0 }, paragraph_offset: { type: 'integer', minimum: 0 }, scroll_top: { type: 'integer', minimum: 0 }, query: { type: 'string' }, kind: { type: 'string', enum: ['bookmark', 'highlight', 'note'] }, text: { type: 'string' }, thought: { type: 'string' }, chapter_title: { type: 'string' }, note_id: { type: 'string' }, start_date: { type: 'string', description: 'YYYY-MM-DD，上海时区' }, end_date: { type: 'string' }, seconds: { type: 'integer', minimum: 1, maximum: 60 }, event_id: { type: 'string', description: '活跃阅读分段唯一 ID，重试保持相同 ID' }, content: { type: 'string', description: 'backup-export 返回的 JSON 内容' }, offset: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 200 }
+                    }, required: ['action'] } },
             {
                 name: "search_books",
                 description: "Search for books on FanQie (Tomato) Novel platform by keywords. Supports searching for novels, audiobooks, comics, and short dramas.",
@@ -103,7 +108,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
                             description: "Book ID"
                         },
                         offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 },
-                        limit: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+                        limit: { type: "integer", minimum: 1, maximum: 200, default: 50 },
+                        query: { type: "string", description: "Search chapter titles" },
+                        chapter_number: { type: "integer", minimum: 1, description: "One-based chapter position" }
                     },
                     required: ["book_id"]
                 }
@@ -119,7 +126,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
                             description: "Book ID"
                         },
                         offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 },
-                        limit: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+                        limit: { type: "integer", minimum: 1, maximum: 200, default: 50 },
+                        query: { type: "string", description: "Search chapter titles" },
+                        chapter_number: { type: "integer", minimum: 1, description: "One-based chapter position" }
                     },
                     required: ["book_id"]
                 }
@@ -314,6 +323,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                     ...(qrcode ? [{ type: 'image', mimeType: 'image/png', data: qrcode.slice('data:image/png;base64,'.length) }] : []),
                 ] };
         }
+        if (request.params.name === 'local_reading') {
+            const { action, ...params } = request.params.arguments || {};
+            return { content: [{ type: 'text', text: JSON.stringify(await fanqieApi.reading(String(action), params)) }] };
+        }
         switch (request.params.name) {
             // 搜索书籍
             case "search_books": {
@@ -360,7 +373,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 if (!bookId) {
                     throw new Error("书籍ID不能为空");
                 }
-                const result = await fanqieApi.getBookDirectory(bookId, Number(request.params.arguments?.offset ?? 0), Number(request.params.arguments?.limit ?? 50));
+                const result = await fanqieApi.getBookDirectory(bookId, Number(request.params.arguments?.offset ?? 0), Number(request.params.arguments?.limit ?? 50), request.params.arguments?.query, request.params.arguments?.chapter_number);
                 return {
                     content: [{
                             type: "text",
@@ -377,7 +390,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 if (!bookId) {
                     throw new Error("书籍ID不能为空");
                 }
-                const result = await fanqieApi.getSimpleDirectory(bookId, Number(request.params.arguments?.offset ?? 0), Number(request.params.arguments?.limit ?? 50));
+                const result = await fanqieApi.getSimpleDirectory(bookId, Number(request.params.arguments?.offset ?? 0), Number(request.params.arguments?.limit ?? 50), request.params.arguments?.query, request.params.arguments?.chapter_number);
                 return {
                     content: [{
                             type: "text",
