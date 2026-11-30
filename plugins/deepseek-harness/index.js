@@ -18,7 +18,7 @@ import { dispatchAccount } from './vendor/server/accounts.mjs';
 /** 连接服务与工具注册表是硬依赖：没有它们插件保持未激活，而不是启动后报错。 */
 export const inject = ['connection', 'tools'];
 
-const PLUGIN_VERSION = '0.4.3';
+const PLUGIN_VERSION = '0.4.4';
 
 /** 参数名白名单之外的键一律忽略；值只接受标量并统一转成字符串。 */
 const MAX_PARAMS = 32;
