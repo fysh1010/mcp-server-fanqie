@@ -7,7 +7,7 @@
 
 项目提供三种入口：**MCP 服务、独立 Skill、DeepSeek Harness 图形插件**，另有命令行和本地 HTTP API。各入口复用本机数据核心，直接访问番茄官方站点。
 
-**版本说明：**MCP / Skill 历史 Release 为 `0.2.0-dev.6`；DeepSeek Harness 插件源码版本为 `0.4.1`。旧 Release 不含该插件，应从当前仓库或 DSH 插件目录获取。
+**版本说明：**MCP / Skill 历史 Release 为 `0.2.0-dev.6`；DeepSeek Harness 插件源码版本为 `0.4.2`。旧 Release 不含该插件，应从当前仓库或 DSH 插件目录获取。
 
 [安装与使用](docs/USAGE.md) · [Harness 插件](plugins/deepseek-harness/README.md) · [功能清单](docs/FUNCTIONS.md) · [HTTP API](server/README.md) · [历史 Release](https://github.com/fysh1010/mcp-server-fanqie/releases/tag/v0.2.0-dev.6)
 

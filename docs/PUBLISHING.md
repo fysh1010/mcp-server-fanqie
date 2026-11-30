@@ -1,6 +1,6 @@
 # 番茄小说三件套 · 发布运行手册（PUBLISHING.md）
 
-> 状态提示：本次更新以 GitHub 源码和 DSH 社区目录为分发入口。插件 npm 发布为可选项；目录规则允许直接从 GitHub 安装。`dsh-fanqie-reader` 更新至源码版本 `0.4.1`。社区目录已有该插件条目，功能说明需要通过仅修改该条目的 PR 更新。MCP / Skill 的历史 `0.2.0-dev.6` Release 不包含该插件。
+> 状态提示：本次更新以 GitHub 源码和 DSH 社区目录为分发入口。插件 npm 发布为可选项；目录规则允许直接从 GitHub 安装。`dsh-fanqie-reader` 更新至源码版本 `0.4.2`。社区目录已有该插件条目。MCP / Skill 的历史 `0.2.0-dev.6` Release 不包含该插件。
 
 > 本文写给**带工具的 AI 执行者**（GPT/Codex 等）：照步骤执行即可完成全部发布工作。
 > 所有命令在仓库根目录 `E:\WorkSpace\Projects\Fysh\AI\AI_Agent\fanqie-mcp`（Git 远端
@@ -257,4 +257,4 @@ icon: https://raw.githubusercontent.com/fysh1010/mcp-server-fanqie/main/docs/ass
 - **不要**把插件包 `private: true` 加回去（会拒发）；不要删 `repository.directory`；
 - npm 登录、2FA、GitHub PAT 均需用户本人配合；不要试图读取或输出任何凭据明文；
 - awesome 审核是人工的，反馈要求改描述/类目属正常，按意见改后推同一分支即可；
-- 发布版本号策略：当前源码版本 `0.4.1`；后续改动先改插件 `package.json` version 和 `PLUGIN_VERSION`，再按需发布。
+- 发布版本号策略：当前源码版本 `0.4.2`；后续改动先改插件 `package.json` version 和 `PLUGIN_VERSION`，再按需发布。

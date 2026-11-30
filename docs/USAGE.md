@@ -1,6 +1,6 @@
 # 安装与使用：MCP、独立 Skill 与 DeepSeek Harness 插件
 
-本仓库提供 MCP、独立 Skill、DeepSeek Harness 插件，以及 CLI 和可选 HTTP API。MCP / Skill 的历史 Release 为 [`0.2.0-dev.6`](https://github.com/fysh1010/mcp-server-fanqie/releases/tag/v0.2.0-dev.6)；Harness 插件源码版本为 `0.4.1`，不在该历史 Release 中。插件从 GitHub 仓库或 DSH 社区目录获取；独立 npm 包尚未发布。
+本仓库提供 MCP、独立 Skill、DeepSeek Harness 插件，以及 CLI 和可选 HTTP API。MCP / Skill 的历史 Release 为 [`0.2.0-dev.6`](https://github.com/fysh1010/mcp-server-fanqie/releases/tag/v0.2.0-dev.6)；Harness 插件源码版本为 `0.4.2`，不在该历史 Release 中。插件从 GitHub 仓库或 DSH 社区目录获取；独立 npm 包尚未发布。
 
 ## 选择入口
 

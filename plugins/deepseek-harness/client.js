@@ -4,9 +4,9 @@
  * 纯 JavaScript、无构建步骤：React 来自浏览器模块表；业务数据一律经
  * `api/fanqie/*` 连接通道由 Host 半调用仓库核心，不在页面直连上游。
  *
- * 视觉语言「番茄暖光」：番茄红渐变品牌色 + 暖纸阅读面 + 衬线正文排版，
- * 参考 Readest / Koodo Reader / Legado 等开源阅读器的主题化阅读体验。
- * 外壳 chrome 只用 --dsw-alias-* 主题 token；阅读画布自持三档阅读主题。
+ * 视觉语言「Glassroom 阅读工作台」：珊瑚粉、雾紫与薄荷色渐变光场，
+ * 半透明磨砂卡片配衬线标题；功能分为找书、书架、笔记、足迹、发现和账号。
+ * 阅读画布保留独立日间/羊皮纸/夜间三档主题。
  * 外部文字一律按文本渲染。
  */
 window.__ModuleLoader__.load({
@@ -19,9 +19,14 @@ window.__ModuleLoader__.load({
     const ZH = {
       'tab.title': '番茄阅读',
       'guide.title': '番茄阅读',
-      'guide.desc': '搜书、看目录、读官网可见章节，本人扫码后看划线',
+      'guide.desc': '搜书、阅读、整理本地书架与笔记；本人扫码后查看官方书架和收藏',
       'nav.back': '返回',
       'nav.account': '我的',
+      'nav.search': '找书',
+      'nav.shelf': '书架',
+      'nav.notes': '笔记',
+      'nav.stats': '足迹',
+      'nav.discover': '发现',
       'home.tagline': '把喜欢的故事，读得更好看',
       'home.search': '搜索书名或作者',
       'home.searchBtn': '搜索',
@@ -122,6 +127,7 @@ window.__ModuleLoader__.load({
       'reader.prev': 'Prev', 'reader.next': 'Next', 'reader.theme': 'Theme', 'reader.themeDay': 'Day', 'reader.themePaper': 'Paper', 'reader.themeNight': 'Night',
       'reader.fontSmaller': 'A-', 'reader.fontBigger': 'A+', 'reader.lineHeight': 'Leading', 'reader.chapterList': 'Chapters',
       'reader.localPosition': 'Reading position saved locally · not synced to the official account',
+      'nav.search': 'Explore', 'nav.shelf': 'Shelf', 'nav.notes': 'Notes', 'nav.stats': 'Journal', 'nav.discover': 'For you',
       'reader.notice': 'Text is website-visible content from fanqienovel.com', 'reader.noPrev': 'No previous chapter', 'reader.noNext': 'No next chapter',
       'comments.title': 'Reviews', 'comments.like': 'Likes', 'comments.reply': 'Replies',
       'account.title': 'My Fanqie', 'account.status': 'Account', 'account.connected': 'Connected', 'account.expired': 'Session expired', 'account.disconnected': 'Not connected',
@@ -497,6 +503,76 @@ window.__ModuleLoader__.load({
 .fq-toolbar { display:flex; align-items:center; gap:8px; padding: 10px 12px 8px;
   border-bottom:1px solid var(--fq-line); background: var(--fq-bg); }
 .fq-toolbar .fq-title { font-size: 13.5px; }
+
+/* —— Glassroom: 柔雾色场、透明玻璃与编辑式阅读排版 —— */
+.fq-root { --fq-brand:#626cf2; --fq-brand-2:#ff8d92; --fq-ink:#242143; --fq-ink-2:#625f86; --fq-ink-3:#8582a3;
+  --fq-bg:#eeecff; --fq-panel:rgba(255,255,255,.58); --fq-panel-2:rgba(255,255,255,.4);
+  --fq-line:rgba(255,255,255,.64); --fq-line-2:rgba(117,111,180,.2); --fq-radius:22px; --fq-radius-s:16px;
+  --fq-shadow-1:0 8px 24px rgba(50,45,111,.08); --fq-shadow-2:0 16px 38px rgba(50,45,111,.16);
+  position:relative; isolation:isolate; overflow:hidden; background:#eeecff; color:var(--fq-ink); }
+.fq-root::before { content:""; position:absolute; inset:-12%; z-index:-1; pointer-events:none;
+  background:radial-gradient(ellipse at 8% 10%,rgba(255,151,142,.5),transparent 34%),
+    radial-gradient(ellipse at 88% 8%,rgba(161,135,255,.48),transparent 32%),
+    radial-gradient(ellipse at 48% 58%,rgba(99,224,204,.35),transparent 42%),
+    linear-gradient(155deg,#f6edff 0%,#eae9ff 53%,#e1f7f2 100%); }
+.fq-root::after { content:""; position:absolute; width:210px; height:210px; right:-145px; top:92px; z-index:-1; border-radius:50%;
+  background:rgba(104,120,255,.42); filter:blur(40px); pointer-events:none; }
+.fq-scroll { padding:14px 13px 28px; scrollbar-color:rgba(91,88,155,.28) transparent; }
+.fq-toolbar { position:relative; z-index:1; padding:13px 15px 10px; border:0; background:rgba(255,255,255,.3); backdrop-filter:blur(20px); }
+.fq-toolbar .fq-title { font-family:var(--fq-serif); font-size:17px; font-weight:700; letter-spacing:-.03em; }
+.fq-root button,.fq-root input,.fq-root select,.fq-root textarea { font-family:inherit; }
+.fq-btn { border-color:rgba(108,104,170,.17); background:rgba(255,255,255,.64); box-shadow:0 3px 10px rgba(55,49,115,.06); }
+.fq-btn:hover { background:rgba(255,255,255,.86); box-shadow:0 7px 18px rgba(55,49,115,.1); }
+.fq-btn-brand { color:#fff; background:linear-gradient(120deg,#696af0,#9b83ed 58%,#ee98b0); box-shadow:0 8px 18px rgba(105,103,236,.24); }
+.fq-btn-brand:hover { background:linear-gradient(120deg,#696af0,#9b83ed 58%,#ee98b0); }
+.fq-input { border-color:rgba(255,255,255,.85); background:rgba(255,255,255,.64); box-shadow:inset 0 1px 2px rgba(55,49,115,.04); }
+.fq-input:focus { border-color:rgba(103,108,239,.55); box-shadow:0 0 0 4px rgba(111,112,239,.12); }
+.fq-pill-on { background:rgba(255,255,255,.82); color:#535bd6; box-shadow:0 5px 14px rgba(55,49,115,.1); border-color:rgba(255,255,255,.9); }
+.fq-pill-on:hover { background:rgba(255,255,255,.9); color:#535bd6; }
+.fq-hero { min-height:170px; padding:20px 18px 16px; border-radius:26px; border:1px solid rgba(255,255,255,.75);
+  background:linear-gradient(124deg,rgba(255,185,171,.77),rgba(224,215,255,.82) 48%,rgba(153,229,217,.76));
+  box-shadow:0 16px 34px rgba(78,67,142,.1); backdrop-filter:blur(18px); }
+.fq-hero::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.72;
+  background:radial-gradient(circle at 96% 16%,rgba(98,108,242,.58) 0 28px,transparent 30px),radial-gradient(circle at 4% 100%,rgba(255,226,117,.58) 0 35px,transparent 37px); }
+.fq-hero::after { right:15%; top:auto; bottom:-74px; width:160px; height:115px; background:rgba(99,224,204,.52); filter:blur(34px); }
+.fq-hero-title { position:relative; z-index:1; color:#252143; background:none; font-family:var(--fq-serif); font-weight:700; font-size:27px; letter-spacing:-.065em; }
+.fq-hero-sub { position:relative; z-index:1; color:#4f4d74; font-size:12px; line-height:1.7; max-width:280px; }
+.fq-hero .fq-row { position:relative; z-index:1; margin-top:18px; }
+.fq-home-kicker,.fq-eyebrow { color:#686ef0; font:700 9px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:.13em; text-transform:uppercase; }
+.fq-home-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:16px 0; }
+.fq-home-action { min-width:0; border:1px solid rgba(255,255,255,.72); border-radius:17px; padding:12px; text-align:left; color:var(--fq-ink); background:rgba(255,255,255,.48); box-shadow:0 6px 18px rgba(65,59,128,.06); backdrop-filter:blur(15px); cursor:pointer; transition:transform .18s,background .18s,box-shadow .18s; }
+.fq-home-action:hover { transform:translateY(-2px); background:rgba(255,255,255,.75); box-shadow:var(--fq-shadow-1); }
+.fq-home-action strong { display:block; font-family:var(--fq-serif); font-size:15px; letter-spacing:-.03em; }
+.fq-home-action span { display:block; color:var(--fq-ink-3); font-size:10px; line-height:1.55; margin-top:4px; }
+.fq-primary-nav { position:relative; z-index:2; display:flex; gap:4px; overflow-x:auto; padding:7px; margin:0 11px 8px; border:1px solid rgba(255,255,255,.68); border-radius:18px;
+  background:rgba(255,255,255,.43); backdrop-filter:blur(18px); box-shadow:0 7px 20px rgba(55,49,115,.07); scrollbar-width:none; }
+.fq-primary-nav::-webkit-scrollbar { display:none; }
+.fq-nav-item { flex:1 0 auto; display:flex; gap:5px; align-items:center; justify-content:center; min-width:50px; border:0; border-radius:13px; padding:8px 9px; color:#777493; background:transparent; font-size:11px; cursor:pointer; transition:.18s ease; }
+.fq-nav-item:hover { color:#4f50bd; background:rgba(255,255,255,.56); }
+.fq-nav-item-on { color:#3e43b5; background:rgba(255,255,255,.88); box-shadow:0 4px 12px rgba(58,54,127,.1); font-weight:700; }
+.fq-nav-glyph { font-size:13px; line-height:1; }
+.fq-page-intro { padding:8px 4px 12px; }
+.fq-page-title { margin:4px 0 2px; color:#252143; font-family:var(--fq-serif); font-size:27px; line-height:1.2; letter-spacing:-.06em; }
+.fq-page-desc { color:#666287; font-size:11px; line-height:1.7; }
+.fq-section { margin-top:20px; }
+.fq-section-label { color:#55527b; letter-spacing:.08em; font-size:11px; }
+.fq-local-shelf { margin:12px 0 18px; padding:16px 14px; border:1px solid rgba(255,255,255,.76); border-radius:20px;
+  background:rgba(255,255,255,.5); box-shadow:0 10px 28px rgba(55,49,115,.08); backdrop-filter:blur(17px); }
+.fq-shelf-entry { border-color:rgba(109,105,162,.13); }
+.fq-list-card { border-color:rgba(255,255,255,.8); background:rgba(255,255,255,.58); backdrop-filter:blur(12px); border-radius:17px; }
+.fq-book-cover { border-radius:14px; box-shadow:0 8px 18px rgba(48,42,98,.16); }
+.fq-book-name { color:#292644; font-family:var(--fq-serif); font-size:12px; }
+.fq-book-author { color:#777493; }
+.fq-badge { color:#5559ce; background:rgba(113,113,231,.11); }
+.fq-chip-static { background:rgba(255,255,255,.58); }
+.fq-account-hero { color:#282448; border:1px solid rgba(255,255,255,.8); background:linear-gradient(130deg,rgba(255,182,169,.72),rgba(215,205,255,.84),rgba(151,225,213,.68)); box-shadow:0 12px 26px rgba(55,49,115,.1); backdrop-filter:blur(16px); }
+.fq-account-status { color:#514f7c; background:rgba(255,255,255,.52); }
+.fq-dot { background:#5f65de; box-shadow:0 0 0 3px rgba(95,101,222,.16); }
+.fq-quote-card { background:rgba(255,255,255,.58); border:1px solid rgba(255,255,255,.78); border-left:3px solid #8c82ed; border-radius:17px; backdrop-filter:blur(14px); }
+.fq-toolbar + .fq-primary-nav { margin-top:8px; }
+.fq-root :focus-visible { outline-color:#626cf2; }
+@media (max-width:380px) { .fq-nav-item { padding-inline:7px; min-width:45px; } .fq-nav-glyph { display:none; } }
+@media (prefers-reduced-motion: reduce) { .fq-root * { scroll-behavior:auto !important; } }
 `;
     function Styles() { return h('style', { dangerouslySetInnerHTML: { __html: CSS } }); }
 
@@ -572,6 +648,31 @@ window.__ModuleLoader__.load({
         h('div', { className: 'fq-book-author' }, authorOf(book) || ' '));
     }
 
+    const PRIMARY_NAV = [
+      { name: 'home', key: 'nav.search', glyph: '⌕' },
+      { name: 'shelf', key: 'nav.shelf', glyph: '▤' },
+      { name: 'notes', key: 'nav.notes', glyph: '✎' },
+      { name: 'stats', key: 'nav.stats', glyph: '◷' },
+      { name: 'discover', key: 'nav.discover', glyph: '✦' },
+      { name: 'account', key: 'nav.account', glyph: '◉' },
+    ];
+    function PrimaryNavigation({ current, onNavigate }) {
+      return h('nav', { className: 'fq-primary-nav', 'aria-label': '阅读功能' }, PRIMARY_NAV.map(item =>
+        h('button', { type: 'button', key: item.name,
+          className: `fq-nav-item${current === item.name ? ' fq-nav-item-on' : ''}`,
+          'aria-current': current === item.name ? 'page' : undefined,
+          onClick: () => onNavigate(item.name) },
+          h('span', { className: 'fq-nav-glyph', 'aria-hidden': true }, item.glyph), t(item.key))));
+    }
+    function PrimaryPage({ eyebrow, title, description, children }) {
+      return h('div', { className: 'fq-anim' },
+        h('header', { className: 'fq-page-intro' },
+          h('div', { className: 'fq-eyebrow' }, eyebrow),
+          h('h1', { className: 'fq-page-title' }, title),
+          description ? h('div', { className: 'fq-page-desc' }, description) : null),
+        children);
+    }
+
     // ---------------------------------------------------------------- 页面
     function downloadReading(content, filename, type = 'application/json') {
       const url = URL.createObjectURL(new Blob([content], {type}));
@@ -599,7 +700,7 @@ window.__ModuleLoader__.load({
           h('button',{type:'button',className:'fq-btn fq-btn-ghost',onClick:()=>onOpen(book)},book.book_name || book.book_id),
           h('p',{className:'fq-muted'},(book.author || '')+' · '+book.reasons.join('；')))));
     }
-    function ReadingOverview({onRestored}) {
+    function ReadingOverview() {
       const [stats,setStats] = React.useState(null);
       const [range,setRange] = React.useState({start_date:'',end_date:''});
       const [error,setError] = React.useState('');
@@ -620,7 +721,7 @@ window.__ModuleLoader__.load({
         }catch(e){setError(errorText(e).message);}finally{setBusy(false);}
       };
       const apply = async () => {
-        setBusy(true);try {await apiReading('backup-restore',{content:restore.content});setRestore(null);onRestored();}
+        setBusy(true);try {await apiReading('backup-restore',{content:restore.content});setRestore(null);load();}
         catch(e){setError(errorText(e).message);}finally{setBusy(false);}
       };
       return h('section',{className:'fq-local-shelf','aria-label':'阅读统计与数据管理'},
@@ -778,14 +879,14 @@ window.__ModuleLoader__.load({
     function HomePage(props) {
       const [keyword, setKeyword] = React.useState('');
       const [tabType, setTabType] = React.useState('3');
-      const [recent, setRecent] = React.useState(readRecent);
-      const [localRevision,setLocalRevision] = React.useState(0);
+      const [recent] = React.useState(readRecent);
       const submit = () => {
         const key = keyword.trim();
         if (key) props.onSearch(key, tabType);
       };
       return h('div', { className: 'fq-anim' },
         h('div', { className: 'fq-hero' },
+          h('div', { className: 'fq-home-kicker' }, 'FANQIE READING · STUDIO 01'),
           h('div', { className: 'fq-hero-title' }, t('tab.title')),
           h('div', { className: 'fq-hero-sub' }, t('home.tagline')),
           h('div', { className: 'fq-row' },
@@ -804,10 +905,12 @@ window.__ModuleLoader__.load({
             onClick: () => setTabType(code),
           }, t(`cat.${code}`)))),
         tabType !== '3' ? h('div', { className: 'fq-note' }, t('cat.notice')) : null,
-        h(ReadingDiscovery,{onOpen:props.onOpenBook}),
-        h(ReadingOverview,{key:'overview'+localRevision,onRestored:()=>setLocalRevision(x=>x+1)}),
-        h(LocalShelf, { key:'shelf'+localRevision, onRecent: props.onRecent }),
-        h(LocalNotes, { key:'notes'+localRevision, onOpen: props.onRecent }),
+        h(SectionLabel, { action: h('button', { type:'button', className:'fq-btn fq-btn-ghost', onClick:()=>props.onNavigate('discover') }, '更多发现 ↗') }, '阅读工作台'),
+        h('div', { className:'fq-home-actions' },
+          h('button', { type:'button', className:'fq-home-action', onClick:()=>props.onNavigate('shelf') }, h('strong',null,'本地书架'), h('span',null,'续读位置、标签与追更')),
+          h('button', { type:'button', className:'fq-home-action', onClick:()=>props.onNavigate('notes') }, h('strong',null,'笔记摘录'), h('span',null,'书签、划线和读书想法')),
+          h('button', { type:'button', className:'fq-home-action', onClick:()=>props.onNavigate('stats') }, h('strong',null,'阅读足迹'), h('span',null,'活跃时长、数据备份')),
+          h('button', { type:'button', className:'fq-home-action', onClick:()=>props.onNavigate('account') }, h('strong',null,'番茄账号'), h('span',null,'同步书架、阅读位置与收藏'))),
         h(SectionLabel, null, t('home.recent')),
         h('div', { className: 'fq-muted', style: { margin: '0 2px 8px' } }, t('home.recentNote')),
         recent.length === 0
@@ -1371,6 +1474,10 @@ window.__ModuleLoader__.load({
         setView({ name: 'account' });
         checkStatus();
       }
+      function navigatePrimary(name) {
+        if (name === 'account') { openAccount(); return; }
+        setView({ name });
+      }
 
       // 阅读器控制
       function cycleTheme() {
@@ -1408,6 +1515,10 @@ window.__ModuleLoader__.load({
 
       const titles = {
         home: t('tab.title'),
+        shelf: t('nav.shelf'),
+        notes: t('nav.notes'),
+        stats: t('nav.stats'),
+        discover: t('nav.discover'),
         search: asText(view.key),
         detail: asText(view.bookName) || t('nav.detail'),
         toc: t('toc.title'),
@@ -1416,14 +1527,15 @@ window.__ModuleLoader__.load({
         account: t('account.title'),
         highlights: t('account.highlights'),
       };
+      const primaryViews = ['home', 'shelf', 'notes', 'stats', 'discover', 'account'];
+      const isPrimaryView = primaryViews.includes(view.name);
 
       return h('div', { className: 'fq-root' },
         h(Styles, null),
         view.name !== 'reader' ? h('div', { className: 'fq-toolbar' },
-          view.name !== 'home' ? h('button', {
+          !isPrimaryView ? h('button', {
             type: 'button', className: 'fq-icon-btn', title: t('nav.back'), onClick: () => {
               if (view.name === 'highlights') setView({ name: 'account' });
-              else if (view.name === 'account') setView({ name: 'home' });
               else if (['toc', 'comments'].includes(view.name)) openDetail(view.bookId, view.bookName);
               else if (view.name === 'reader') loadToc(view.bookId, 0);
               else setView({ name: 'home' });
@@ -1431,16 +1543,25 @@ window.__ModuleLoader__.load({
           }, '‹') : null,
           h('div', { className: 'fq-title' }, titles[view.name] || t('tab.title')),
           h('span', { className: 'fq-spacer' }),
-          view.name !== 'account' ? h('button', { type: 'button', className: 'fq-btn fq-btn-ghost', onClick: openAccount }, t('nav.account')) : null) : null,
+          !isPrimaryView ? h('button', { type: 'button', className: 'fq-btn fq-btn-ghost', onClick: openAccount }, t('nav.account')) : null) : null,
+        isPrimaryView ? h(PrimaryNavigation, { current: view.name, onNavigate: navigatePrimary }) : null,
         h('div', { className: 'fq-scroll', style: view.name === 'reader' ? { padding: 0, display: 'flex', flexDirection: 'column', minHeight: 0 } : undefined },
           view.name === 'home' ? h(HomePage, {
-            onOpenBook: openBookFromRecord,
             onSearch: (key, tabType) => runSearch(key, tabType, 0, false),
+            onNavigate: navigatePrimary,
             onRecent: (row) => {
               if (row.item_id) openReader(row);
               else openDetail(row.book_id, row.book_name);
             },
           }) : null,
+          view.name === 'discover' ? h(PrimaryPage, { eyebrow: 'DISCOVER · 05', title: '下一本读什么', description: '根据题材关键词、书架标签或同作者发现候选书；只提供可解释的公开元数据匹配。' },
+            h(ReadingDiscovery, { onOpen: openBookFromRecord })) : null,
+          view.name === 'shelf' ? h(PrimaryPage, { eyebrow: 'YOUR LIBRARY · 02', title: '本地书架', description: '管理想读、在读和读完的书，续读位置与标签会在 MCP、Skill 和插件间共用。' },
+            h(LocalShelf, { onRecent: (row) => row.item_id ? openReader(row) : openBookFromRecord(row) })) : null,
+          view.name === 'notes' ? h(PrimaryPage, { eyebrow: 'MARGINALIA · 03', title: '笔记与摘录', description: '搜索书签、原文划线与个人想法。这里的笔记保存在本机，不会写入番茄账号。' },
+            h(LocalNotes, { onOpen: (row) => row.item_id ? openReader(row) : openBookFromRecord(row) })) : null,
+          view.name === 'stats' ? h(PrimaryPage, { eyebrow: 'READING JOURNAL · 04', title: '阅读足迹', description: '查看本插件记录的活跃阅读时间，并安全导出或合并恢复本地资料。' },
+            h(ReadingOverview, null)) : null,
           view.name === 'search' ? h(SearchPage, {
             state: search,
             onOpen: openBookFromRecord,
