@@ -1793,6 +1793,14 @@ window.__ModuleLoader__.load({
       return h('span', null, t('tab.title'));
     }
 
+    function FanqieGuideIcon({size = 16} = {}) {
+      return h('svg', {width:size,height:size,viewBox:'0 0 24 24',fill:'none',xmlns:'http://www.w3.org/2000/svg',focusable:'false','aria-hidden':true},
+        h('path',{d:'M12 7.2C9.4 5.3 6.6 4.9 3.5 5.8v12.5c3-.9 5.8-.5 8.5 1.6 2.7-2.1 5.5-2.5 8.5-1.6V5.8c-3.1-.9-5.9-.5-8.5 1.4Z',fill:'rgba(255,141,146,.2)',stroke:'currentColor',strokeWidth:1.6,strokeLinejoin:'round'}),
+        h('path',{d:'M12 7.2v12.7',stroke:'#f08a96',strokeWidth:1.7,strokeLinecap:'round'}),
+        h('path',{d:'M6.5 8.8c1.5-.2 2.8.1 4 .8M17.5 8.8c-1.5-.2-2.8.1-4 .8',stroke:'currentColor',strokeWidth:1.25,strokeLinecap:'round',opacity:.68}),
+        h('path',{d:'M12 5.6c-.6-1.2-1.6-1.8-2.9-2 .2 1.3 1.2 2.1 2.9 2Zm.1-.2c.5-1.5 1.6-2.2 3.1-2.3-.2 1.5-1.3 2.2-3.1 2.3Z',fill:'#f08a96'}));
+    }
+
     // ---------------------------------------------------------------- 装配
     const TAB_ID = 'dsh-fanqie-reader';
     const TAB_KIND = 'fanqie-reader';
@@ -1835,6 +1843,7 @@ window.__ModuleLoader__.load({
             order: 10,
             title: () => t('guide.title'),
             description: () => t('guide.desc'),
+            icon: FanqieGuideIcon,
           }],
         }), 'fanqie-reader: tab type');
 
