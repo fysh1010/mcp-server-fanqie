@@ -544,6 +544,19 @@ window.__ModuleLoader__.load({
 .fq-home-action:hover { transform:translateY(-2px); background:rgba(255,255,255,.75); box-shadow:var(--fq-shadow-1); }
 .fq-home-action strong { display:block; font-family:var(--fq-serif); font-size:15px; letter-spacing:-.03em; }
 .fq-home-action span { display:block; color:var(--fq-ink-3); font-size:10px; line-height:1.55; margin-top:4px; }
+.fq-source-tabs { display:flex; gap:5px; margin:10px 1px 0; padding:5px; border:1px solid rgba(255,255,255,.7); border-radius:15px; background:rgba(255,255,255,.38); }
+.fq-source-tab { flex:1; border:0; border-radius:11px; padding:8px 10px; background:transparent; color:#706d90; font-size:11px; cursor:pointer; }
+.fq-source-tab:hover { background:rgba(255,255,255,.58); color:#4e4bb8; }
+.fq-source-tab-on { background:rgba(255,255,255,.85); color:#4448bb; font-weight:700; box-shadow:0 3px 10px rgba(55,49,115,.08); }
+.fq-official-empty { padding:16px 8px; text-align:center; }
+.fq-official-empty strong { display:block; font-family:var(--fq-serif); font-size:16px; color:#36345f; }
+.fq-official-empty p { margin:7px 0 12px; }
+.fq-official-book { display:flex; align-items:center; gap:10px; }
+.fq-official-book-main { flex:1; min-width:0; }
+.fq-official-book-main > .fq-btn { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.fq-official-book > .fq-btn { flex:0 0 auto; }
+.fq-source-tab:focus-visible,.fq-primary-nav button:focus-visible { outline:2px solid #666cf0; outline-offset:2px; }
+@media (max-width:380px) { .fq-official-book { align-items:flex-start; flex-wrap:wrap; } .fq-official-book-main { flex-basis:100%; } .fq-official-book > .fq-btn { margin-left:auto; } }
 .fq-primary-nav { position:relative; z-index:2; display:flex; gap:4px; overflow-x:auto; padding:7px; margin:0 11px 8px; border:1px solid rgba(255,255,255,.68); border-radius:18px;
   background:rgba(255,255,255,.43); backdrop-filter:blur(18px); box-shadow:0 7px 20px rgba(55,49,115,.07); scrollbar-width:none; }
 .fq-primary-nav::-webkit-scrollbar { display:none; }
@@ -772,7 +785,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         const controller = new AbortController();
         setState({notes:[],loading:true});
-        apiReading('notes-list',{query,kind,limit:50},controller.signal).then(data=>setState({...data,loading:false})).catch(e=>{if(!abortError(e))setState({notes:[],error:errorText(e).message});});
+        apiReading('notes-list',{query,kind,limit:50},controller.signal).then(data=>setState({...data,loading:false})).catch(e=>{if(!abortError(e))setState({notes:[],loading:false,error:errorText(e).message || '笔记读取失败'});});
         return ()=>controller.abort();
       },[query,kind,revision]);
       const more = () => {
@@ -785,8 +798,11 @@ window.__ModuleLoader__.load({
         h('div',{className:'fq-shelf-filters'},
           h('input',{className:'fq-input',value:query,'aria-label':'搜索笔记',placeholder:'搜索原文、想法、书名或标签',onChange:e=>setQuery(e.target.value)}),
           h('select',{className:'fq-input',value:kind,'aria-label':'笔记类型',onChange:e=>setKind(e.target.value)},[['','全部'],['bookmark','书签'],['highlight','划线'],['note','想法']].map(([value,label])=>h('option',{key:value,value},label)))),
-        state.error ? h('p',{className:'fq-error',role:'alert'},state.error) : null,
-        state.loading ? h(StateBlock,{lines:3}) : !state.notes.length ? h('p',{className:'fq-muted'},'还没有匹配的记录。阅读时可以保存段落与想法。') : null,
+        state.error ? h('div',{className:'fq-error',role:'alert'},state.error,' ',h('button',{type:'button',className:'fq-btn fq-btn-ghost',onClick:()=>setRevision(x=>x+1)},'重试')) : null,
+        state.loading ? h(StateBlock,{lines:3}) : !state.notes.length ? h('div',{className:'fq-official-empty'},
+          h('strong',null,query || kind ? '没有找到匹配笔记' : '本地笔记还没有内容'),
+          h('p',{className:'fq-muted'},query || kind ? '调整关键词或类型筛选后再试。' : '阅读章节时可以保存书签、原文划线和个人想法；番茄账号收藏请切换到「番茄收藏」。'),
+          !query && !kind ? h('button',{type:'button',className:'fq-btn fq-btn-brand',onClick:props.onExplore},'去搜书并开始阅读') : null) : null,
         state.notes.map(note=>h('article',{key:note.note_id,className:'fq-shelf-entry'},
           h('small',{className:'fq-muted'},({bookmark:'书签',highlight:'划线',note:'想法'})[note.kind]+' · '+(note.book_name || note.book_id)),
           h('button',{className:'fq-btn fq-btn-ghost',type:'button',onClick:()=>props.onOpen(note)},note.chapter_title || '返回原文'),
@@ -839,13 +855,14 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = React.useState('');
       const [error, setError] = React.useState('');
       const [loading, setLoading] = React.useState(true);
+      const [revision,setRevision] = React.useState(0);
       React.useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
         apiReading('list', { query, status }, controller.signal).then(data => { setBooks(data.books); setError(''); })
           .catch(e => { if (!abortError(e)) setError(errorText(e).message || '书架读取失败'); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
-      }, [query, status]);
+      }, [query, status, revision]);
       const save = async (book, patch) => {
         try {
           const result = await apiReading('save', { book_id: book.book_id, ...patch });
@@ -863,8 +880,11 @@ window.__ModuleLoader__.load({
         h('div', { className: 'fq-shelf-filters' },
           h('input', { className: 'fq-input', value: query, placeholder: '搜索书名或标签', 'aria-label': '搜索本地书架', onChange: e => setQuery(e.target.value) }),
           h('select', { className: 'fq-input', value: status, 'aria-label': '阅读状态筛选', onChange: e => setStatus(e.target.value) }, [['','全部'],['want','想读'],['reading','在读'],['finished','读完']].map(([value,label]) => h('option',{value,key:value},label)))),
-        error ? h('p', { role: 'alert', className: 'fq-error' }, error) : null,
-        loading ? h(StateBlock, { lines: 3 }) : !books.length ? h('p',{className:'fq-muted'},'书架还是空的。在书籍详情中收藏，或阅读一章后回来看看。') : books.map(book =>
+        error ? h('div', { role: 'alert', className: 'fq-error' }, error,' ',h('button',{type:'button',className:'fq-btn fq-btn-ghost',onClick:()=>setRevision(x=>x+1)},'重试')) : null,
+        loading ? h(StateBlock, { lines: 3 }) : !books.length ? h('div',{className:'fq-official-empty'},
+          h('strong',null,query || status ? '没有找到符合条件的书' : '本地书架还没有书'),
+          h('p',{className:'fq-muted'},query || status ? '换个关键词或阅读状态试试。' : '本地书架由你主动管理。可以从官方书架逐本加入，也可以搜书后收藏。'),
+          !query && !status ? h('button',{type:'button',className:'fq-btn fq-btn-brand',onClick:props.onExplore},'去搜书') : null) : books.map(book =>
           h('article',{className:'fq-shelf-entry',key:book.book_id},
             h('button',{type:'button',className:'fq-btn fq-btn-ghost',onClick:()=>props.onRecent(book)}, book.book_name || book.book_id),
             h('div',{className:'fq-shelf-filters'},
@@ -875,6 +895,91 @@ window.__ModuleLoader__.load({
             updates[book.book_id] ? h('div',{className:'fq-muted',role:'status'},
               (updates[book.book_id].first_check?'已建立追更基线':updates[book.book_id].new_chapters===null?'目录变化，新增数量未知':'新增 '+updates[book.book_id].new_chapters+' 章')+' · 最新：'+(updates[book.book_id].latest_title || '暂无章节')+' · 续读之后：'+(updates[book.book_id].unread_after_position ?? '未知')+' 章',
               updates[book.book_id].next_item_id ? h('button',{type:'button',className:'fq-btn',onClick:()=>props.onRecent({...book,item_id:updates[book.book_id].next_item_id})},'从下一章阅读') : null) : null)));
+    }
+    function OfficialShelf({ account, onRefresh, onOpenAccount, onLoadMore, onOpenBook, onAddLocal }) {
+      const [adding, setAdding] = React.useState('');
+      const [added, setAdded] = React.useState({});
+      const [error, setError] = React.useState('');
+      const add = async book => {
+        setAdding(book.book_id); setError('');
+        try { await onAddLocal(book); setAdded(prev => ({...prev,[book.book_id]:true})); }
+        catch (e) { setError(errorText(e).message || '加入本地书架失败'); }
+        finally { setAdding(''); }
+      };
+      return h('section',{className:'fq-local-shelf'},
+        h(SectionLabel,{action:account.status === 'connected' ? h('button',{type:'button',className:'fq-btn fq-btn-ghost',disabled:account.statusChecking || account.sectionLoading,onClick:onRefresh},account.statusChecking || account.sectionLoading ? '同步中…' : '刷新') : null},'番茄官方书架'),
+        h('p',{className:'fq-muted'},'显示番茄账号云端书架。官方数据与本地书架分开保存；需要时可逐本加入本地。'),
+        account.statusChecking ? h(StateBlock,{lines:3}) : null,
+        account.status === 'unknown' && !account.statusChecking && !account.accountError ? h('div',{className:'fq-official-empty'},
+          h('strong',null,'正在准备检查账号状态')) : null,
+        account.status !== 'connected' && account.status !== 'unknown' && !account.statusChecking ? h('div',{className:'fq-official-empty'},
+          h('strong',null,'登录番茄账号后查看书架'),
+          h('p',{className:'fq-muted'},'扫码授权只用于读取官方书架、阅读位置与收藏，不会自动写入本地资料。'),
+          h('button',{type:'button',className:'fq-btn fq-btn-brand',onClick:onOpenAccount},'前往「我的」扫码登录')) : null,
+        account.accountError && account.status === 'unknown' ? h(StateBlock,{error:account.accountError,onRetry:onRefresh}) : null,
+        account.accountError && account.status !== 'unknown' ? h('p',{className:'fq-error',role:'alert'},account.accountError.message || String(account.accountError)) : null,
+        account.sectionLoading && !account.shelf.length ? h(StateBlock,{lines:4}) : null,
+        account.sectionError ? h(StateBlock,{error:account.sectionError,onRetry:onRefresh}) : null,
+        !account.sectionLoading && account.status === 'connected' && account.section === 'bookshelf' && account.shelf.length === 0 && !account.sectionError
+          ? h(EmptyState,{title:'官方书架暂时为空',sub:'请确认登录的是常用番茄账号；本地书架内容不会自动上传。'}) : null,
+        error ? h('p',{className:'fq-error',role:'alert'},error) : null,
+        account.shelf.map(book => h('article',{className:'fq-shelf-entry fq-official-book',key:book.book_id},
+          h('div',{className:'fq-official-book-main'},
+            h('button',{type:'button',className:'fq-btn fq-btn-ghost',onClick:()=>onOpenBook(book)},book.book_name || book.book_id),
+            book.current_chapter_title ? h('div',{className:'fq-list-line'},'读到：'+book.current_chapter_title) : null),
+          h('button',{type:'button',className:'fq-btn',disabled:!!adding || !!added[book.book_id],onClick:()=>add(book)},
+            adding === book.book_id ? '加入中…' : added[book.book_id] ? '已加入本地' : '加入本地书架'))),
+        account.shelfHasMore && !account.sectionLoading ? h('button',{type:'button',className:'fq-btn',onClick:onLoadMore},t('account.loadMore')) : null);
+    }
+    function ReadingLibrary(props) {
+      const initialSource = props.account.status === 'unknown' || props.account.status === 'connected' ? 'official' : 'local';
+      const [source,setSource] = React.useState(initialSource);
+      React.useEffect(() => { if (initialSource === 'official') props.onOfficial(); }, []);
+      const select = value => { setSource(value); if (value === 'official') props.onOfficial(); };
+      return h('div',null,
+        h('div',{className:'fq-source-tabs',role:'tablist','aria-label':'书架来源'},
+          h('button',{type:'button',role:'tab','aria-selected':source === 'local',className:`fq-source-tab${source === 'local' ? ' fq-source-tab-on' : ''}`,onClick:()=>select('local')},'本地书架'),
+          h('button',{type:'button',role:'tab','aria-selected':source === 'official',className:`fq-source-tab${source === 'official' ? ' fq-source-tab-on' : ''}`,onClick:()=>select('official')},'番茄官方')),
+        source === 'local' ? h(LocalShelf,{onRecent:props.onRecent}) : h(OfficialShelf,{account:props.account,
+          onRefresh:props.onRefresh,onOpenAccount:props.onOpenAccount,onLoadMore:props.onLoadMore,
+          onOpenBook:props.onOpenBook,onAddLocal:props.onAddLocal}));
+    }
+    function OfficialHighlightsBooks({ account, onRefresh, onOpenAccount, onOpenHighlights, onLoadMore }) {
+      return h('section',{className:'fq-local-shelf'},
+        h(SectionLabel,{action:account.status === 'connected' ? h('button',{type:'button',className:'fq-btn fq-btn-ghost',disabled:account.statusChecking || account.sectionLoading,onClick:onRefresh},account.statusChecking || account.sectionLoading ? '同步中…' : '刷新') : null},'番茄官方收藏'),
+        h('p',{className:'fq-muted'},'查看官方收藏的划线、书签和想法数量。可打开书籍查看官方划线原文；官方想法正文暂不可读取。'),
+        account.statusChecking ? h(StateBlock,{lines:3}) : null,
+        account.status === 'unknown' && !account.statusChecking && !account.accountError ? h('div',{className:'fq-official-empty'},
+          h('strong',null,'正在准备检查账号状态')) : null,
+        account.status !== 'connected' && account.status !== 'unknown' && !account.statusChecking ? h('div',{className:'fq-official-empty'},
+          h('strong',null,'登录番茄账号后查看收藏'),
+          h('p',{className:'fq-muted'},'本地笔记与官方收藏分别保存。'),
+          h('button',{type:'button',className:'fq-btn fq-btn-brand',onClick:onOpenAccount},'前往「我的」扫码登录')) : null,
+        account.accountError && account.status === 'unknown' ? h(StateBlock,{error:account.accountError,onRetry:onRefresh}) : null,
+        account.accountError && account.status !== 'unknown' ? h('p',{className:'fq-error',role:'alert'},account.accountError.message || String(account.accountError)) : null,
+        account.sectionLoading && !account.highlightBooks.length ? h(StateBlock,{lines:4}) : null,
+        account.sectionError ? h(StateBlock,{error:account.sectionError,onRetry:onRefresh}) : null,
+        !account.sectionLoading && account.status === 'connected' && account.section === 'highlights' && !account.highlightBooks.length && !account.sectionError
+          ? h(EmptyState,{title:'官方收藏暂时为空',sub:'你的本地笔记会显示在「本地笔记」页签中。'}) : null,
+        account.highlightBooks.map(book => h('button',{type:'button',className:'fq-list-card',key:book.book_id,onClick:()=>onOpenHighlights(book)},
+          h('div',{className:'fq-list-cover'},h(BookCover,{book})),
+          h('div',{className:'fq-list-main'},
+            h('div',{className:'fq-list-name'},book.book_name || book.book_id),
+            h('div',{className:'fq-list-line'},`划线 ${asText(book.highlight_count)} · 书签 ${asText(book.bookmark_count)} · 笔记 ${asText(book.notes_count)}`),
+            h('div',{className:'fq-list-line'},'打开官方划线 →')))),
+        account.highlightBooksHasMore && !account.sectionLoading ? h('button',{type:'button',className:'fq-btn',onClick:onLoadMore},t('account.loadMore')) : null);
+    }
+    function NotesWorkspace(props) {
+      const initialSource = props.account.status === 'unknown' || props.account.status === 'connected' ? 'official' : 'local';
+      const [source,setSource] = React.useState(initialSource);
+      React.useEffect(() => { if (initialSource === 'official') props.onOfficial(); }, []);
+      const select = value => { setSource(value); if (value === 'official') props.onOfficial(); };
+      return h('div',null,
+        h('div',{className:'fq-source-tabs',role:'tablist','aria-label':'笔记来源'},
+          h('button',{type:'button',role:'tab','aria-selected':source === 'local',className:`fq-source-tab${source === 'local' ? ' fq-source-tab-on' : ''}`,onClick:()=>select('local')},'本地笔记'),
+          h('button',{type:'button',role:'tab','aria-selected':source === 'official',className:`fq-source-tab${source === 'official' ? ' fq-source-tab-on' : ''}`,onClick:()=>select('official')},'番茄收藏')),
+        source === 'local' ? h(LocalNotes,{onOpen:props.onOpen}) : h(OfficialHighlightsBooks,{account:props.account,
+          onRefresh:props.onRefresh,onOpenAccount:props.onOpenAccount,onOpenHighlights:props.onOpenHighlights,onLoadMore:props.onLoadMore}));
     }
     function HomePage(props) {
       const [keyword, setKeyword] = React.useState('');
@@ -1116,9 +1221,9 @@ window.__ModuleLoader__.load({
           h('div', { className: 'fq-account-name' }, t('account.title')),
           h('div', { className: 'fq-account-status' },
             h('span', { className: 'fq-dot', style: connected ? {} : { background: '#ffd2c4', boxShadow: 'none' } }),
-            connected ? t('account.connected') : state.status === 'expired' ? t('account.expired') : t('account.disconnected')),
+            state.statusChecking ? '正在检查账号状态…' : connected ? t('account.connected') : state.status === 'expired' ? t('account.expired') : state.status === 'unknown' ? '状态未确认' : t('account.disconnected')),
           h('div', { style: { marginTop: 8, fontSize: 11, opacity: 0.9, lineHeight: 1.6 } }, t('account.privacy'))),
-        state.accountError ? h('div', { className: 'fq-error' }, state.accountError.message) : null,
+        state.accountError ? h('div', { className: 'fq-error', role:'alert' }, state.accountError.message || String(state.accountError)) : null,
         connected ? h('div', null,
           h('div', { className: 'fq-tabs' },
             [['bookshelf', t('account.bookshelf')], ['progress', t('account.progress')], ['highlights', t('account.highlightBooks')]].map(([id, label]) => h('button', {
@@ -1135,7 +1240,7 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button', className: 'fq-btn fq-btn-ghost', onClick: props.onLogout,
             }, `${t('account.logout')} · ${t('account.logoutNote')}`)))
-          : h('div', null,
+          : state.statusChecking ? h(StateBlock,{lines:2}) : h('div', null,
             state.qr ? h('div', { className: 'fq-anim' },
               h('div', { className: 'fq-qr-frame' }, h('img', { src: state.qr.qrcode, alt: t('account.loggingIn') })),
               h('div', { style: { textAlign: 'center' } },
@@ -1146,6 +1251,7 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'fq-btn', onClick: props.onQrStop }, t('account.stop')),
                 h('button', { type: 'button', className: 'fq-btn fq-btn-brand', onClick: props.onQrStart }, t('account.rescan'))))
               : h('div', { style: { textAlign: 'center', marginTop: 18 } },
+                state.status === 'unknown' && props.onStatusCheck ? h('button', { type:'button',className:'fq-btn',onClick:props.onStatusCheck },'重新检查账号状态') : null,
                 h('button', { type: 'button', className: 'fq-btn fq-btn-brand', onClick: props.onQrStart }, t('account.connect')))));
     }
     function qrStatusLabel(status) {
@@ -1224,7 +1330,7 @@ window.__ModuleLoader__.load({
       });
       const [comments, setComments] = React.useState({ comments: [], hasMore: false, loading: false, error: null, offset: 0 });
       const [account, setAccount] = React.useState({
-        status: 'disconnected', qr: null, qrStatus: '', accountError: null,
+        status: 'unknown', statusChecking: false, qr: null, qrStatus: '', accountError: null,
         section: 'bookshelf', sectionLoading: false, sectionError: null,
         shelf: [], shelfHasMore: false, shelfOffset: 0,
         progress: [], progressHasMore: false, progressOffset: 0,
@@ -1402,14 +1508,20 @@ window.__ModuleLoader__.load({
           setAccount((prev) => ({ ...prev, accountError: errorText(error) }));
         });
       }
-      function checkStatus() {
+      function checkStatus(section = account.section) {
+        setAccount((prev) => ({ ...prev, statusChecking: true, accountError: null }));
         apiAccount('status', {}, signal).then((result) => {
-          setAccount((prev) => ({ ...prev, status: result.status, accountError: null }));
-          if (result.status === 'connected') refreshAccountSection(account.section);
+          setAccount((prev) => ({ ...prev, status: result.status, statusChecking: false, accountError: null }));
+          if (result.status === 'connected') refreshAccountSection(section);
         }).catch((error) => {
           if (abortError(error)) return;
-          setAccount((prev) => ({ ...prev, accountError: errorText(error) }));
+          setAccount((prev) => ({ ...prev, statusChecking: false, accountError: errorText(error) }));
         });
+      }
+      async function addOfficialBookToLocal(book) {
+        const params = { book_id: asText(book.book_id), book_name: asText(book.book_name || ''),
+          ...(book.item_id ? {item_id:asText(book.item_id)} : {}) };
+        return apiReading('save',params,signal);
       }
       function refreshAccountSection(section, offset = 0, append = false) {
         setAccount((prev) => ({ ...prev, section, sectionLoading: true, sectionError: null }));
@@ -1556,10 +1668,29 @@ window.__ModuleLoader__.load({
           }) : null,
           view.name === 'discover' ? h(PrimaryPage, { eyebrow: 'DISCOVER · 05', title: '下一本读什么', description: '根据题材关键词、书架标签或同作者发现候选书；只提供可解释的公开元数据匹配。' },
             h(ReadingDiscovery, { onOpen: openBookFromRecord })) : null,
-          view.name === 'shelf' ? h(PrimaryPage, { eyebrow: 'YOUR LIBRARY · 02', title: '本地书架', description: '管理想读、在读和读完的书，续读位置与标签会在 MCP、Skill 和插件间共用。' },
-            h(LocalShelf, { onRecent: (row) => row.item_id ? openReader(row) : openBookFromRecord(row) })) : null,
-          view.name === 'notes' ? h(PrimaryPage, { eyebrow: 'MARGINALIA · 03', title: '笔记与摘录', description: '搜索书签、原文划线与个人想法。这里的笔记保存在本机，不会写入番茄账号。' },
-            h(LocalNotes, { onOpen: (row) => row.item_id ? openReader(row) : openBookFromRecord(row) })) : null,
+          view.name === 'shelf' ? h(PrimaryPage, { eyebrow: 'YOUR LIBRARY · 02', title: '我的书架', description: '本地收藏与番茄账号书架分开展示。你可以查看官方书架，并把需要的书逐本加入本地书架。' },
+            h(ReadingLibrary, {
+              account,
+              onOfficial: () => checkStatus('bookshelf'),
+              onRefresh: () => checkStatus('bookshelf'),
+              onOpenAccount: openAccount,
+              onLoadMore: () => refreshAccountSection('bookshelf', account.shelfOffset + 20, true),
+              onOpenBook: openBookFromRecord,
+              onAddLocal: addOfficialBookToLocal,
+              onExplore: () => navigatePrimary('home'),
+              onRecent: (row) => row.item_id ? openReader(row) : openBookFromRecord(row),
+            })) : null,
+          view.name === 'notes' ? h(PrimaryPage, { eyebrow: 'MARGINALIA · 03', title: '笔记与摘录', description: '本地笔记保存你的书签、划线和想法；番茄收藏单独读取，避免把两种来源混在一起。' },
+            h(NotesWorkspace, {
+              account,
+              onOfficial: () => checkStatus('highlights'),
+              onRefresh: () => checkStatus('highlights'),
+              onOpenAccount: openAccount,
+              onLoadMore: () => refreshAccountSection('highlights', account.highlightBooksOffset + 20, true),
+              onOpenHighlights: openHighlights,
+              onOpen: (row) => row.item_id ? openReader(row) : openBookFromRecord(row),
+              onExplore: () => navigatePrimary('home'),
+            })) : null,
           view.name === 'stats' ? h(PrimaryPage, { eyebrow: 'READING JOURNAL · 04', title: '阅读足迹', description: '查看本插件记录的活跃阅读时间，并安全导出或合并恢复本地资料。' },
             h(ReadingOverview, null)) : null,
           view.name === 'search' ? h(SearchPage, {
@@ -1630,6 +1761,7 @@ window.__ModuleLoader__.load({
           }) : null,
           view.name === 'account' ? h(AccountPage, {
             state: account,
+            onStatusCheck: () => checkStatus(account.section),
             onQrStart: startQrLogin,
             onQrStop: () => { stopPolling(); setAccount((prev) => ({ ...prev, qr: null, qrStatus: '' })); },
             onLogout: () => {

@@ -1,8 +1,8 @@
 {
   "name": "dsh-fanqie-reader",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "type": "module",
-  "description": "DeepSeek Harness 右侧栏番茄阅读：搜索小说/听书/漫画/短剧元数据、看封面与目录、阅读官网可见章节；本人扫码后查看书架、阅读位置与收藏划线，并提供 fanqie_* 对话工具。",
+  "description": "DeepSeek Harness 右侧栏番茄阅读：搜索小说/看目录/阅读官网可见章节；管理本地书架与笔记，扫码后查看番茄官方书架、阅读位置和收藏划线，并提供 fanqie_* 对话工具。",
   "icon": "icon.svg",
   "author": "fysh1010",
   "license": "MIT",
